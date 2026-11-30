@@ -44,8 +44,47 @@ export const sendImportedRsvpQrBatch = async (preEventId) => {
   return response.data;
 };
 
-export const importPreEventRsvps = async (preEventId, rows) => {
-  const response = await API.post(`/pre-events/${preEventId}/rsvps/import`, { rows });
+// options (all optional): { defaultTicketType, updateExistingTicketTypes } for files with a ticket type column.
+export const importPreEventRsvps = async (preEventId, rows, options = {}) => {
+  const payload = { rows };
+  if (options.defaultTicketType) payload.defaultTicketType = options.defaultTicketType;
+  if (options.updateExistingTicketTypes) payload.updateExistingTicketTypes = true;
+  const response = await API.post(`/pre-events/${preEventId}/rsvps/import`, payload);
+  return response.data;
+};
+
+// Ticket types (Regular, VIP, Front Row ...) on an RSVP page. Only the organiser sets these.
+export const getTicketTiers = async (preEventId) => {
+  const response = await API.get(`/pre-events/${preEventId}/ticket-tiers`);
+  return response.data;
+};
+
+export const createTicketTier = async (preEventId, data) => {
+  const response = await API.post(`/pre-events/${preEventId}/ticket-tiers`, data);
+  return response.data;
+};
+
+export const updateTicketTier = async (preEventId, tierId, data) => {
+  const response = await API.put(`/pre-events/${preEventId}/ticket-tiers/${tierId}`, data);
+  return response.data;
+};
+
+// moveTo: another type's id to move this type's guests to, or empty to leave them with no type.
+export const deleteTicketTier = async (preEventId, tierId, moveTo = '') => {
+  const response = await API.delete(`/pre-events/${preEventId}/ticket-tiers/${tierId}`, {
+    params: moveTo ? { moveTo } : undefined
+  });
+  return response.data;
+};
+
+export const reorderTicketTiers = async (preEventId, ids) => {
+  const response = await API.put(`/pre-events/${preEventId}/ticket-tiers/order`, { ids });
+  return response.data;
+};
+
+// tierId: a type's id, or null for no type.
+export const setRsvpTicketTier = async (preEventId, rsvpId, tierId) => {
+  const response = await API.put(`/pre-events/${preEventId}/rsvps/${rsvpId}/ticket-tier`, { tierId: tierId || null });
   return response.data;
 };
 
@@ -54,8 +93,10 @@ export const getRsvpQrEmailQuota = async () => {
   return response.data;
 };
 
-export const addManualPreEventRsvp = async (preEventId, formData, sendQrEmail = true) => {
-  const response = await API.post(`/pre-events/${preEventId}/rsvps/manual`, { formData, sendQrEmail });
+export const addManualPreEventRsvp = async (preEventId, formData, sendQrEmail = true, ticketTierId = '') => {
+  const payload = { formData, sendQrEmail };
+  if (ticketTierId) payload.ticketTierId = ticketTierId;
+  const response = await API.post(`/pre-events/${preEventId}/rsvps/manual`, payload);
   return response.data;
 };
 

@@ -1,4 +1,5 @@
 import { DEFAULT_EVENT_TEMPLATE, EVENT_TEMPLATE_STORAGE_KEY, eventTemplates } from '../config/eventTemplates';
+import { endCityMode } from './cityMode';
 
 const DEVICE_ID_KEY = 'ingather-device-id';
 const LOGGED_OUT_KEY = 'ingather-logged-out';
@@ -33,6 +34,7 @@ export const getDeviceId = () => {
 
 // Saves the login and opens the dashboard. Same steps the login page always used.
 export const completeLogin = (response) => {
+  endCityMode();
   localStorage.setItem('token', response.token);
   localStorage.setItem('church', JSON.stringify(response.church));
   if (response.church?.organizationType && eventTemplates[response.church.organizationType]) {
@@ -45,6 +47,7 @@ export const completeLogin = (response) => {
 
 // Called by every Log out button, so the login page can say "You are logged out".
 export const markLoggedOut = () => {
+  endCityMode();
   try {
     sessionStorage.setItem(LOGGED_OUT_KEY, '1');
   } catch (error) {

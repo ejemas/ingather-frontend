@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { API_BASE_URL, API_TIMEOUT_MS, attachApiErrorHandling } from './apiErrorUtils';
 import { clearDashboardCache } from './dashboardCache';
+import { endCityMode, getActiveToken, getCityMode } from '../utils/cityMode';
 
 const API = attachApiErrorHandling(axios.create({
   baseURL: API_BASE_URL,
@@ -10,10 +11,10 @@ const API = attachApiErrorHandling(axios.create({
   }
 }));
 
-// Add token to requests if it exists
+// Add token to requests if it exists. While HQ is managing a city in this tab, that city's pass is used.
 API.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('token');
+    const token = getActiveToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -33,6 +34,15 @@ API.interceptors.response.use(
   },
   (error) => {
     if (error?.response?.status === 401) clearDashboardCache();
+    // The city HQ was managing is no longer part of HQ, or the pass ended: go back to Cities
+    // (HQ's own sign-in is untouched) instead of letting the page treat it as a sign-out.
+    const code = error?.response?.data?.code;
+    if (getCityMode() && (code === 'CITY_ACCESS_ENDED' || error?.response?.status === 401)) {
+      endCityMode();
+      clearDashboardCache();
+      window.location.assign(`/cities?ended=${code === 'CITY_ACCESS_ENDED' ? 'removed' : 'signin'}`);
+      return new Promise(() => {});
+    }
     return Promise.reject(error);
   }
 );

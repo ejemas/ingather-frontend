@@ -2669,3 +2669,174 @@ html[data-theme="dark"] .ig-ed-winner-done { background: #142A1E; color: #3CCB7F
 @media (prefers-reduced-motion: reduce) {
   .ig-db *, .ig-db *::before, .ig-db *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Ticket types on RSVP pages (Nov 2026) ---------- */
+.ig-pd-tier {
+  display: inline-flex; align-items: center; max-width: 100%;
+  padding: 2px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; line-height: 1.5;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+.ig-pd-tiers { display: flex; flex-direction: column; gap: 12px; }
+.ig-pd-tiers-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ig-pd-tier-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.ig-pd-tier-list li {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; row-gap: 4px; min-width: 0;
+  padding: 10px 10px 10px 12px;
+  background: var(--db-soft);
+  border: 1px solid var(--db-line-2);
+  border-radius: 14px;
+}
+.ig-pd-tier-list .ig-pd-tier { grid-column: 1; grid-row: 1; justify-self: start; }
+.ig-pd-tier-text { grid-column: 1; grid-row: 2; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ig-pd-tier-text strong { font-size: 13px; font-weight: 500; }
+.ig-pd-tier-text span { font-size: 12px; color: var(--db-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ig-pd-tier-actions { grid-column: 2; grid-row: 1 / span 2; display: inline-flex; gap: 4px; }
+.ig-pd-tier-filter { width: auto; min-height: 44px; max-width: 200px; }
+.ig-pd-card-tags { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 50%; }
+.ig-pd-guest-ticket { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; background: var(--db-soft); border: 1px solid var(--db-line-2); border-radius: 12px; }
+.ig-pd-guest-ticket-label { font-size: 12px; color: var(--db-muted); }
+.ig-pd-guest-ticket .ig-pd-select { flex: 1 1 160px; width: auto; margin-left: auto; }
+.ig-pd-swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.ig-pd-swatch {
+  width: 44px; height: 36px; border-radius: 10px; border: 2px solid transparent;
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.ig-pd-swatch.is-on { border-color: var(--db-orange); box-shadow: 0 0 0 3px rgba(232, 89, 12, 0.18); }
+.ig-pd-swatch:focus-visible { outline: 2px solid var(--db-orange); outline-offset: 2px; }
+.ig-pd-tier-preview { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--db-muted); }
+.ig-pd-tier-move { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; text-align: left; font-size: 13px; color: var(--db-text-2); }
+.ig-im-map-label em.is-optional { color: var(--db-faint); }
+.ig-im-map-hint { margin: -4px 0 0; font-size: 12px; color: var(--db-muted); }
+.ig-im-tickets { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--db-soft); border: 1px solid var(--db-line-2); border-radius: 14px; }
+.ig-im-tickets > strong { font-size: 13px; }
+.ig-im-tickets ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ig-im-tickets li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--db-card); border: 1px solid var(--db-line); border-radius: 999px; font-size: 12px; max-width: 100%; }
+.ig-im-tickets li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--db-ink); }
+.ig-im-tickets li em { font-style: normal; color: var(--db-muted); }
+.ig-im-tickets li b { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--db-orange-deep); }
+.ig-im-tickets-note { font-size: 12px; color: var(--db-muted); }
+.ig-im-tickets-field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--db-text-2); }
+.ig-im-tickets-field select { min-height: 40px; padding: 0 10px; background: var(--db-card); border: 1px solid var(--db-field); border-radius: 12px; font: inherit; font-size: 13px; color: var(--db-ink); }
+.ig-im-tickets-check { display: flex; align-items: flex-start; gap: 8px; font-size: 12px; color: var(--db-text-2); cursor: pointer; }
+.ig-im-tickets-check input { width: 16px; height: 16px; margin: 1px 0 0; flex-shrink: 0; accent-color: var(--db-orange-deep); }
+.ig-im-result .ig-im-tickets-note { text-align: center; }
+@media (max-width: 760px) {
+  .ig-pd-tiers-head { flex-wrap: wrap; }
+  .ig-pd-tier-list { grid-template-columns: minmax(0, 1fr); }
+  .ig-pd-tier-filter { max-width: 130px; padding-left: 8px; padding-right: 8px; font-size: 13px; }
+}
+
+/* ---------- Cities: HQ and its city accounts (Nov 2026) ---------- */
+/* Bar shown while HQ manages a city, and the invite banner for an account invited to join an HQ. */
+.ig-db-citybar {
+  display: flex; align-items: center; gap: 12px;
+  max-width: 1440px; margin: 0 auto 16px;
+  padding: 12px 12px 12px 14px;
+  background: var(--db-peach-2);
+  border: 1px solid var(--db-peach-line);
+  border-radius: 16px;
+}
+.ig-db-citybar-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; background: var(--db-orange); color: #FFFFFF; }
+.ig-db-citybar-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ig-db-citybar-text strong { font-size: 14px; color: var(--db-ink); overflow-wrap: anywhere; }
+.ig-db-citybar-text span { font-size: 12px; color: var(--db-peach-ink); }
+.ig-db-citybar-btn {
+  display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+  min-height: 40px; padding: 0 14px;
+  background: var(--db-ink-btn); color: #FFFFFF !important;
+  border: 0; border-radius: 999px;
+  font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.ig-db-citybar-btn:hover { opacity: 0.92; }
+.ig-db-citybar-btn:focus-visible { outline: 2px solid var(--db-orange); outline-offset: 2px; }
+.ig-db-citybar.is-invite .ig-db-citybar-icon { background: var(--db-ink-btn); }
+
+/* Cities page */
+.ig-ct-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ig-ct-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ig-ct-skel { height: 300px; border-radius: 22px; }
+.ig-ct-pin { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; flex-shrink: 0; border-radius: 12px; background: var(--db-peach); color: var(--db-orange); }
+.ig-ct-pin.is-lg { width: 46px; height: 46px; border-radius: 14px; }
+.ig-pe-empty > span.ig-ct-pin.is-xl { width: 64px; height: 64px; max-width: none; border-radius: 20px; background: var(--db-peach); color: var(--db-orange); }
+.ig-ct-pin.is-xl svg { width: 28px; height: 28px; }
+.ig-ct-card {
+  display: flex; flex-direction: column; gap: 14px; min-width: 0;
+  padding: 18px;
+  background: var(--db-card);
+  border: 1px solid var(--db-line);
+  border-radius: 22px;
+}
+.ig-ct-card-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ig-ct-card-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ig-ct-card-title strong { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; overflow-wrap: anywhere; color: var(--db-ink); }
+.ig-ct-card-title span { font-size: 12px; color: var(--db-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ig-ct-menu { position: relative; flex-shrink: 0; }
+.ig-ct-menu-list { right: 0; left: auto; top: calc(100% + 6px); min-width: 190px; z-index: 30; }
+.ig-ct-lead { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--db-soft); border: 1px solid var(--db-line-2); border-radius: 14px; min-width: 0; }
+.ig-ct-lead-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ig-ct-lead-text span { font-size: 11px; color: var(--db-muted); }
+.ig-ct-lead-text strong { font-size: 13px; font-weight: 500; color: var(--db-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ig-ct-pill { flex-shrink: 0; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--db-sunk); color: var(--db-text-2); }
+.ig-ct-pill.is-active { background: #DCF5E3; color: #166534; }
+.ig-ct-pill.is-invited { background: var(--db-peach); color: var(--db-orange-deep); }
+.ig-ct-pill.is-expired { background: #FDE0E0; color: #A61B1B; }
+html[data-theme="dark"] .ig-ct-pill.is-active { background: #173A24; color: #8EE0A8; }
+html[data-theme="dark"] .ig-ct-pill.is-expired { background: #3D1B1B; color: #F7A3A3; }
+.ig-ct-live { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ig-ct-live li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 12px; background: var(--db-peach-2); border: 1px solid var(--db-peach-line); font-size: 12px; color: var(--db-peach-ink); min-width: 0; }
+.ig-ct-live-title { flex: 1; min-width: 0; font-weight: 600; color: var(--db-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ig-ct-live strong { font-size: 15px; color: var(--db-ink); }
+.ig-ct-nums { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; margin: 0; }
+.ig-ct-nums div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ig-ct-nums dt { font-size: 11px; color: var(--db-muted); }
+.ig-ct-nums dd { margin: 0; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: var(--db-ink); }
+.ig-ct-nums dd em { font-style: normal; font-size: 11px; font-weight: 600; letter-spacing: 0; color: var(--db-orange-deep); }
+.ig-ct-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--db-line-2); }
+.ig-ct-origin { font-size: 11px; color: var(--db-muted); }
+.ig-ct-open { min-height: 40px; padding: 0 14px; gap: 6px; }
+.ig-ct-member, .ig-ct-invite { display: flex; flex-direction: row; align-items: center; gap: 14px; }
+.ig-ct-member-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ig-ct-member-text strong { font-size: 16px; color: var(--db-ink); overflow-wrap: anywhere; }
+.ig-ct-member-text span { font-size: 13px; color: var(--db-muted); }
+.ig-ct-invites { display: flex; flex-direction: column; gap: 10px; }
+.ig-ct-invite { border-color: var(--db-peach-line); background: var(--db-peach-2); }
+.ig-ct-invite-actions { display: inline-flex; gap: 8px; flex-shrink: 0; }
+.ig-ct-pending ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ig-ct-pending li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--db-line-2); border-radius: 12px; }
+.ig-ct-pending li > span { display: flex; flex-direction: column; min-width: 0; }
+.ig-ct-pending li strong { font-size: 13px; color: var(--db-ink); }
+.ig-ct-pending li span span { font-size: 12px; color: var(--db-muted); overflow-wrap: anywhere; }
+.ig-ct-modal { max-width: 520px; }
+.ig-ct-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ig-ct-modes button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left;
+  padding: 12px; border: 1px solid var(--db-line); border-radius: 14px;
+  background: var(--db-card); color: var(--db-ink); font: inherit; cursor: pointer;
+}
+.ig-ct-modes button strong { font-size: 13px; }
+.ig-ct-modes button span { font-size: 12px; line-height: 1.4; color: var(--db-muted); }
+.ig-ct-modes button.is-on { border: 2px solid var(--db-orange); background: var(--db-peach-2); padding: 11px; }
+.ig-ct-modes button:focus-visible { outline: 2px solid var(--db-orange); outline-offset: 2px; }
+.ig-ct-activity { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; max-height: 360px; overflow-y: auto; }
+.ig-ct-activity li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--db-line-2); font-size: 13px; color: var(--db-ink); }
+.ig-ct-activity li:first-child { border-top: 0; }
+.ig-ct-activity time { flex-shrink: 0; font-size: 12px; color: var(--db-muted); }
+.ig-st-field input[readonly] { background: var(--db-sunk); color: var(--db-text-2); cursor: default; }
+.ig-st-hint { font-size: 12px; color: var(--db-muted); }
+@media (max-width: 1100px) {
+  .ig-ct-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .ig-ct-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ig-ct-grid { grid-template-columns: minmax(0, 1fr); }
+  .ig-ct-modes { grid-template-columns: minmax(0, 1fr); }
+  .ig-ct-member, .ig-ct-invite { flex-direction: column; align-items: flex-start; }
+  .ig-ct-invite-actions { width: 100%; }
+  .ig-ct-invite-actions > * { flex: 1; }
+  .ig-db-citybar { flex-wrap: wrap; }
+  .ig-db-citybar-btn { width: 100%; justify-content: center; }
+}
+.ig-ct-live .ig-db-live-dot { background: var(--db-orange); flex: none; }

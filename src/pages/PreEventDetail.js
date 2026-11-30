@@ -2,11 +2,16 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom';
 import {
   addManualPreEventRsvp,
+  createTicketTier,
+  deleteTicketTier,
   getPreEvent,
   importPreEventRsvps,
+  reorderTicketTiers,
   resendRsvpQrEmail,
   sendImportedRsvpQrBatch,
-  updatePreEvent
+  setRsvpTicketTier,
+  updatePreEvent,
+  updateTicketTier
 } from '../api/preEventService';
 import { getDashboardBootstrap, getPrograms } from '../api/programService';
 import IgDashShell, { DashIcon, DashDialog } from '../components/IgDashShell';
@@ -18,6 +23,15 @@ import { MAX_CUSTOM_FIELDS, formatCustomAnswer } from '../utils/customFields';
 import { COMMUNITY_PLATFORMS, createCommunityLink, isValidCommunityUrl } from '../utils/communityLinks';
 import { formatNumber, initialsOf, isSafeImageUrl, localToday } from '../utils/dashboardFormat';
 import { compressFlyerImage, fileToDataUrl } from '../utils/flyerCompression';
+import {
+  MAX_TICKET_TIERS,
+  MAX_TICKET_TIER_NAME,
+  MAX_TICKET_TIER_NOTE,
+  TICKET_TIER_COLORS,
+  TICKET_TIER_COLOR_KEYS,
+  findTier,
+  tierStyle
+} from '../utils/ticketTiers';
 
 /* ---------------- Constants and helpers ---------------- */
 
@@ -171,6 +185,7 @@ const Icon = {
   external: <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" /></svg>,
   pause: <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>,
   lock: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>,
+  arrowUp: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg>,
   pencil: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /></svg>,
   upload: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M5 14v5h14v-5" /></svg>,
   mail: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 8l9 6 9-6" /></svg>,
@@ -262,8 +277,9 @@ function VelocityChart({ velocity, compact }) {
 
 /* ---------------- Add RSVP manually ---------------- */
 
-function ManualRsvpModal({ preEvent, customFormSchema, qrEmailQuota, submitting, onClose, onSubmit }) {
+function ManualRsvpModal({ preEvent, customFormSchema, qrEmailQuota, submitting, onClose, onSubmit, ticketTiers = [] }) {
   const [formData, setFormData] = useState({ emailAddress: '', attendanceMode: '', customResponses: {} });
+  const [ticketTierId, setTicketTierId] = useState('');
   const [sendQrEmail, setSendQrEmail] = useState(qrEmailQuota.remaining > 0);
   const [errors, setErrors] = useState({});
   const firstRef = useRef(null);
@@ -342,7 +358,7 @@ function ManualRsvpModal({ preEvent, customFormSchema, qrEmailQuota, submitting,
   const submit = (event) => {
     event.preventDefault();
     if (!validate()) return;
-    onSubmit(formData, sendQrEmail);
+    onSubmit(formData, sendQrEmail, ticketTierId);
   };
 
   const errorFor = (key) => (errors[key] ? <span className="ig-st-error">{errors[key]}</span> : null);
@@ -471,6 +487,16 @@ function ManualRsvpModal({ preEvent, customFormSchema, qrEmailQuota, submitting,
           );
         })}
 
+        {ticketTiers.length > 0 && (
+          <div className="ig-st-field">
+            <label htmlFor="ig-manual-ticketTier">Ticket type<em> (optional)</em></label>
+            <select id="ig-manual-ticketTier" className="ig-pd-select" value={ticketTierId} onChange={(event) => setTicketTierId(event.target.value)} disabled={submitting}>
+              <option value="">No ticket type</option>
+              {ticketTiers.map((tier) => <option key={tier.id} value={tier.id}>{tier.name}</option>)}
+            </select>
+          </div>
+        )}
+
         <label className={`ig-pd-mailbox${sendQrEmail ? ' is-on' : ''}`}>
           <span><strong>Email their QR pass now</strong></span>
           <input type="checkbox" checked={sendQrEmail} onChange={(event) => setSendQrEmail(event.target.checked)} disabled={submitting || qrEmailQuota.remaining <= 0} />
@@ -492,7 +518,7 @@ function ManualRsvpModal({ preEvent, customFormSchema, qrEmailQuota, submitting,
 
 /* ---------------- Guest details ---------------- */
 
-function GuestDetails({ rsvp, preEvent, customFormSchema, onClose }) {
+function GuestDetails({ rsvp, preEvent, customFormSchema, onClose, ticketTiers = [], onSetTier, settingTier }) {
   useEffect(() => {
     const onKey = (event) => { if (event.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
@@ -510,6 +536,8 @@ function GuestDetails({ rsvp, preEvent, customFormSchema, onClose }) {
   rows.push(['Registered', formatShort(rsvp.createdAt)]);
   rows.push(['Came from', SOURCE_LABELS[rsvp.registrationSource] || 'RSVP page']);
   if (rsvp.checkedInAt) rows.push(['Checked in', formatShort(rsvp.checkedInAt)]);
+  const currentTier = findTier(ticketTiers, rsvp.ticketTier);
+  const showTicket = ticketTiers.length > 0 || Boolean(rsvp.ticketTier);
 
   return (
     <div className="ig-db-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -521,6 +549,25 @@ function GuestDetails({ rsvp, preEvent, customFormSchema, onClose }) {
           </span>
           <button type="button" className="ig-db-round-btn is-sm" aria-label="Close" onClick={onClose}>{DashIcon.close}</button>
         </div>
+        {showTicket && (
+          <div className="ig-pd-guest-ticket">
+            <span className="ig-pd-guest-ticket-label">Ticket type</span>
+            {currentTier ? <span className="ig-pd-tier" style={tierStyle(currentTier)}>{currentTier.name}</span> : <span className="ig-pd-muted">None</span>}
+            {ticketTiers.length > 0 && onSetTier && (
+              <select
+                aria-label="Change ticket type"
+                className="ig-pd-select"
+                value={currentTier?.id || ''}
+                disabled={settingTier}
+                onChange={(event) => onSetTier(rsvp, event.target.value)}
+              >
+                {!currentTier?.id && currentTier && <option value="" disabled>{currentTier.name} (no longer set up)</option>}
+                <option value="">{currentTier ? 'Remove ticket type' : 'No ticket type'}</option>
+                {ticketTiers.map((tier) => <option key={tier.id} value={tier.id}>{tier.name}</option>)}
+              </select>
+            )}
+          </div>
+        )}
         <dl className="ig-pd-details">
           {rows.map(([label, value]) => (
             <div key={label}>
@@ -530,6 +577,88 @@ function GuestDetails({ rsvp, preEvent, customFormSchema, onClose }) {
           ))}
         </dl>
       </div>
+    </div>
+  );
+}
+
+/* ---------------- Ticket types ---------------- */
+
+function TicketTierModal({ tier, tiers, busy, onClose, onSave }) {
+  const [name, setName] = useState(tier?.name || '');
+  const [color, setColor] = useState(tier?.color || TICKET_TIER_COLOR_KEYS[(tiers?.length || 0) % TICKET_TIER_COLOR_KEYS.length]);
+  const [note, setNote] = useState(tier?.note || '');
+  const [error, setError] = useState('');
+  const nameRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
+  useEffect(() => {
+    nameRef.current?.focus();
+    const onKey = (event) => { if (event.key === 'Escape' && !busyRef.current) onCloseRef.current(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const submit = (event) => {
+    event.preventDefault();
+    const clean = name.replace(/\s+/g, ' ').trim();
+    if (!clean) { setError('Give the ticket type a name.'); return; }
+    const clash = (tiers || []).find((item) => item.id !== tier?.id && item.name.toLowerCase() === clean.toLowerCase());
+    if (clash) { setError(`You already have a ticket type called "${clash.name}".`); return; }
+    onSave({ name: clean, color, note: note.replace(/\s+/g, ' ').trim() });
+  };
+
+  return (
+    <div className="ig-db-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+      <form className="ig-db-dialog ig-pd-modal" role="dialog" aria-modal="true" aria-labelledby="ig-tier-title" onSubmit={submit} noValidate>
+        <div className="ig-pd-modal-head">
+          <span>
+            <h2 id="ig-tier-title">{tier ? 'Edit ticket type' : 'Add ticket type'}</h2>
+            <p>{tier ? 'Guests with this type keep it. A new name shows on their pass and at the door.' : 'Use your own names: VIP, Regular, Front Row, Table 4…'}</p>
+          </span>
+          <button type="button" className="ig-db-round-btn is-sm" aria-label="Close" onClick={onClose} disabled={busy}>{DashIcon.close}</button>
+        </div>
+        <div className={`ig-st-field${error ? ' has-error' : ''}`}>
+          <label htmlFor="ig-tier-name">Name</label>
+          <input id="ig-tier-name" ref={nameRef} value={name} onChange={(event) => { setName(event.target.value); setError(''); }} placeholder="VIP" maxLength={MAX_TICKET_TIER_NAME} disabled={busy} />
+          {error && <span className="ig-st-error">{error}</span>}
+        </div>
+        <fieldset className="ig-pd-fieldset">
+          <legend>Colour</legend>
+          <div className="ig-pd-swatches" role="radiogroup" aria-label="Colour">
+            {TICKET_TIER_COLOR_KEYS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={color === key}
+                aria-label={TICKET_TIER_COLORS[key].label}
+                title={TICKET_TIER_COLORS[key].label}
+                className={`ig-pd-swatch${color === key ? ' is-on' : ''}`}
+                style={{ background: TICKET_TIER_COLORS[key].bg, color: TICKET_TIER_COLORS[key].fg }}
+                onClick={() => setColor(key)}
+                disabled={busy}
+              >
+                Aa
+              </button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="ig-st-field">
+          <label htmlFor="ig-tier-note">Note for ushers<em> (optional)</em></label>
+          <input id="ig-tier-note" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Front rows, use Gate B" maxLength={MAX_TICKET_TIER_NOTE} disabled={busy} />
+          <span className="ig-pd-hint">Shown on the scanner when this guest checks in. Guests don't see it.</span>
+        </div>
+        <div className="ig-pd-tier-preview">
+          <span>Preview</span>
+          <span className="ig-pd-tier" style={tierStyle({ color })}>{name.trim() || 'Ticket type'}</span>
+        </div>
+        <div className="ig-db-dialog-actions">
+          <button type="button" className="ig-db-btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
+          <button type="submit" className="ig-db-btn-primary" disabled={busy}>{busy ? 'Saving…' : tier ? 'Save changes' : 'Add ticket type'}</button>
+        </div>
+      </form>
     </div>
   );
 }
@@ -576,6 +705,15 @@ function PreEventDetail() {
   const [bulkQrSending, setBulkQrSending] = useState(false);
   const [bulkQrSendingCount, setBulkQrSendingCount] = useState(0);
   const [guest, setGuest] = useState(null);
+  // Ticket types (VIP, Regular ...) on this page, kept apart from the settings form so editing them
+  // never touches unsaved settings.
+  const [ticketTiers, setTicketTiers] = useState([]);
+  const [tierFilter, setTierFilter] = useState('');
+  const [tierModal, setTierModal] = useState(null);
+  const [tierBusy, setTierBusy] = useState(false);
+  const [tierDelete, setTierDelete] = useState(null);
+  const [tierMoveTo, setTierMoveTo] = useState('');
+  const [settingTier, setSettingTier] = useState(false);
   const [addDetail, setAddDetail] = useState('');
   const [copied, setCopied] = useState(false);
   // Banner change: a local preview shows straight away while the new image uploads.
@@ -609,6 +747,7 @@ function PreEventDetail() {
       if (showLoader) setLoading(true);
       const response = await getPreEvent(id);
       applyEvent(response.preEvent);
+      setTicketTiers(Array.isArray(response.preEvent?.ticketTiers) ? response.preEvent.ticketTiers : []);
       setRsvps(response.rsvps || []);
       setAnalytics(response.analytics || { totalRsvps: 0, todayRsvps: 0, velocity: [] });
       setQrEmailQuota(response.qrEmailQuota || DEFAULT_QR_EMAIL_QUOTA);
@@ -640,7 +779,7 @@ function PreEventDetail() {
     return () => { alive = false; };
   }, [today]);
 
-  useEffect(() => { setPage(0); }, [search]);
+  useEffect(() => { setPage(0); }, [search, tierFilter]);
 
   useEffect(() => {
     if (!addMenuOpen) return undefined;
@@ -677,16 +816,36 @@ function PreEventDetail() {
 
   const filteredRsvps = useMemo(() => {
     const query = search.trim().toLowerCase();
-    if (!query) return rsvps;
-    return rsvps.filter((rsvp) => (
-      [rsvp.emailAddress, rsvp.fullName, rsvp.phoneNumber, rsvp.school, rsvp.organization, rsvp.ticketType,
+    // Ticket type filter: a type's name, or '__none' for guests without one.
+    const byTier = tierFilter
+      ? rsvps.filter((rsvp) => (tierFilter === '__none'
+        ? !rsvp.ticketTier
+        : String(rsvp.ticketTier || '').toLowerCase() === tierFilter))
+      : rsvps;
+    if (!query) return byTier;
+    return byTier.filter((rsvp) => (
+      [rsvp.emailAddress, rsvp.fullName, rsvp.phoneNumber, rsvp.school, rsvp.organization, rsvp.ticketType, rsvp.ticketTier,
         rsvp.linkUrl, rsvp.textareaResponse, rsvp.address, rsvp.department, rsvp.fellowship, rsvp.age, rsvp.sex, rsvp.attendanceMode,
         rsvp.firstTimer ? 'first timer yes' : 'first timer no']
         .concat(Object.values(rsvp.customAnswers || {}).flat())
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(query))
     ));
-  }, [rsvps, search]);
+  }, [rsvps, search, tierFilter]);
+
+  // Guests and check-ins per ticket type, from the guest list.
+  const tierCounts = useMemo(() => {
+    const counts = {};
+    rsvps.forEach((rsvp) => {
+      if (!rsvp.ticketTier) return;
+      const key = String(rsvp.ticketTier).toLowerCase();
+      if (!counts[key]) counts[key] = { guests: 0, checkedIn: 0 };
+      counts[key].guests += 1;
+      if (rsvp.status === 'checked_in') counts[key].checkedIn += 1;
+    });
+    return counts;
+  }, [rsvps]);
+  const showTierColumn = ticketTiers.length > 0 || rsvps.some((rsvp) => rsvp.ticketTier);
 
   const totalPages = Math.max(1, Math.ceil(filteredRsvps.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
@@ -886,10 +1045,10 @@ function PreEventDetail() {
     }
   };
 
-  const addManualRsvp = async (formData, sendQrEmail) => {
+  const addManualRsvp = async (formData, sendQrEmail, ticketTierId = '') => {
     try {
       setManualRsvpSubmitting(true);
-      const response = await addManualPreEventRsvp(preEvent.id, formData, sendQrEmail);
+      const response = await addManualPreEventRsvp(preEvent.id, formData, sendQrEmail, ticketTierId);
       if (response.qrEmailQuota) setQrEmailQuota(response.qrEmailQuota);
       await loadDetail(false);
       setManualRsvpOpen(false);
@@ -903,8 +1062,8 @@ function PreEventDetail() {
     }
   };
 
-  const importGuests = async (rows) => {
-    const response = await importPreEventRsvps(preEvent.id, rows);
+  const importGuests = async (rows, options = {}) => {
+    const response = await importPreEventRsvps(preEvent.id, rows, options);
     const dashboardRefreshed = await loadDetail(false, { showError: false });
     setPage(0);
     const importedCount = response.summary?.imported || 0;
@@ -916,6 +1075,87 @@ function PreEventDetail() {
     }
     toast.success(`${importedCount} ${guestLabel} imported.`);
     return response;
+  };
+
+  /* ---------- Ticket types ---------- */
+  const saveTier = async (data) => {
+    if (!preEvent) return;
+    const editing = tierModal?.tier || null;
+    try {
+      setTierBusy(true);
+      const response = editing
+        ? await updateTicketTier(preEvent.id, editing.id, data)
+        : await createTicketTier(preEvent.id, data);
+      if (Array.isArray(response.ticketTiers)) setTicketTiers(response.ticketTiers);
+      if (editing && editing.name !== data.name) {
+        // The server renamed these guests too; show it without reloading the page.
+        const oldKey = editing.name.toLowerCase();
+        setRsvps((prev) => prev.map((rsvp) => (String(rsvp.ticketTier || '').toLowerCase() === oldKey ? { ...rsvp, ticketTier: data.name } : rsvp)));
+        if (tierFilter === oldKey) setTierFilter(data.name.toLowerCase());
+      }
+      setTierModal(null);
+      toast.success(editing ? 'Ticket type saved' : `${data.name} added`);
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Could not save the ticket type. Try again.');
+    } finally {
+      setTierBusy(false);
+    }
+  };
+
+  const openDeleteTier = (tier) => { setTierMoveTo(''); setTierDelete(tier); };
+
+  const confirmDeleteTier = async () => {
+    if (!preEvent || !tierDelete) return;
+    const removed = tierDelete;
+    const target = ticketTiers.find((tier) => tier.id === tierMoveTo) || null;
+    try {
+      setTierBusy(true);
+      const response = await deleteTicketTier(preEvent.id, removed.id, target ? target.id : '');
+      if (Array.isArray(response.ticketTiers)) setTicketTiers(response.ticketTiers);
+      const oldKey = removed.name.toLowerCase();
+      setRsvps((prev) => prev.map((rsvp) => (String(rsvp.ticketTier || '').toLowerCase() === oldKey ? { ...rsvp, ticketTier: target ? target.name : '' } : rsvp)));
+      if (tierFilter === oldKey) setTierFilter('');
+      setTierDelete(null);
+      toast.success(target ? `${removed.name} removed. Its guests are now ${target.name}.` : `${removed.name} removed`);
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Could not remove the ticket type. Try again.');
+    } finally {
+      setTierBusy(false);
+    }
+  };
+
+  const moveTierUp = async (index) => {
+    if (!preEvent || index <= 0 || tierBusy) return;
+    const next = [...ticketTiers];
+    [next[index - 1], next[index]] = [next[index], next[index - 1]];
+    const previous = ticketTiers;
+    setTicketTiers(next);
+    try {
+      setTierBusy(true);
+      const response = await reorderTicketTiers(preEvent.id, next.map((tier) => tier.id));
+      if (Array.isArray(response.ticketTiers)) setTicketTiers(response.ticketTiers);
+    } catch (error) {
+      setTicketTiers(previous);
+      toast.error(error.response?.data?.error || 'Could not change the order. Try again.');
+    } finally {
+      setTierBusy(false);
+    }
+  };
+
+  const setGuestTier = async (rsvp, tierId) => {
+    if (!preEvent || !rsvp) return;
+    try {
+      setSettingTier(true);
+      const response = await setRsvpTicketTier(preEvent.id, rsvp.id, tierId || null);
+      const updated = response.rsvp ? { ...rsvp, ...response.rsvp } : rsvp;
+      setRsvps((prev) => prev.map((item) => (item.id === rsvp.id ? updated : item)));
+      setGuest((current) => (current && current.id === rsvp.id ? updated : current));
+      toast.success(updated.ticketTier ? `Ticket type set to ${updated.ticketTier}` : 'Ticket type removed');
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Could not change the ticket type. Try again.');
+    } finally {
+      setSettingTier(false);
+    }
   };
 
   const sendImportedQrEmails = async () => {
@@ -992,6 +1232,7 @@ function PreEventDetail() {
   const qrLabel = { in: 'Checked in', sent: 'QR sent', not: 'Not sent' };
   const extraLabel = (column) => {
     if (column.startsWith('custom:')) return customFormSchema.find((f) => f.id === column.slice(7))?.label || (preEvent.customFormSchema || []).find((f) => f.id === column.slice(7))?.label || 'Question';
+    if (column === 'ticketType' && showTierColumn) return 'Ticket type (from form)';
     return fieldLabel(column);
   };
   const extraValue = (rsvp, column) => {
@@ -1292,6 +1533,48 @@ function PreEventDetail() {
           </section>
         </div>
 
+        {/* ---------- Ticket types ---------- */}
+        <section className="ig-db-card ig-pd-tiers" aria-labelledby="ig-pd-tiers-title">
+          <div className="ig-pd-tiers-head">
+            <span className="ig-db-card-title">
+              <strong id="ig-pd-tiers-title">Ticket types</strong>
+              <span>{ticketTiers.length === 0
+                ? 'For guests who bought tickets elsewhere. Upload a file with a ticket type column, or add types here.'
+                : 'Shown on each guest\'s QR pass and on the scanner at the door.'}</span>
+            </span>
+            <button
+              type="button"
+              className="ig-st-pill ig-pd-pill"
+              onClick={() => setTierModal({ tier: null })}
+              disabled={ticketTiers.length >= MAX_TICKET_TIERS}
+              title={ticketTiers.length >= MAX_TICKET_TIERS ? `You can have up to ${MAX_TICKET_TIERS} ticket types.` : undefined}
+            >
+              {DashIcon.plus}Add Ticket Type
+            </button>
+          </div>
+          {ticketTiers.length > 0 && (
+            <ul className="ig-pd-tier-list">
+              {ticketTiers.map((tier, index) => {
+                const count = tierCounts[tier.name.toLowerCase()] || { guests: 0, checkedIn: 0 };
+                return (
+                  <li key={tier.id}>
+                    <span className="ig-pd-tier" style={tierStyle(tier)}>{tier.name}</span>
+                    <span className="ig-pd-tier-text">
+                      <strong>{plural(count.guests, 'guest', 'guests')}{count.checkedIn > 0 ? ` · ${formatNumber(count.checkedIn)} checked in` : ''}</strong>
+                      {tier.note && <span>Usher note: {tier.note}</span>}
+                    </span>
+                    <span className="ig-pd-tier-actions">
+                      {index > 0 && <button type="button" className="ig-db-round-btn is-xs is-line" aria-label={`Move ${tier.name} up`} onClick={() => moveTierUp(index)} disabled={tierBusy}>{Icon.arrowUp}</button>}
+                      <button type="button" className="ig-db-round-btn is-xs is-line" aria-label={`Edit ${tier.name}`} onClick={() => setTierModal({ tier })} disabled={tierBusy}>{Icon.pencil}</button>
+                      <button type="button" className="ig-db-round-btn is-xs is-line ig-pd-danger" aria-label={`Remove ${tier.name}`} onClick={() => openDeleteTier(tier)} disabled={tierBusy}>{DashIcon.trash}</button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
         {/* ---------- Attendees ---------- */}
         <section className="ig-db-card ig-pd-people" aria-labelledby="ig-pd-people-title">
           <div className="ig-pd-people-head">
@@ -1304,6 +1587,13 @@ function PreEventDetail() {
                 {Icon.search}
                 <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search RSVPs" aria-label="Search RSVPs" />
               </label>
+              {showTierColumn && (
+                <select className="ig-pd-select ig-pd-tier-filter" aria-label="Filter by ticket type" value={tierFilter} onChange={(event) => setTierFilter(event.target.value)}>
+                  <option value="">All ticket types</option>
+                  {ticketTiers.map((tier) => <option key={tier.id} value={tier.name.toLowerCase()}>{tier.name}</option>)}
+                  <option value="__none">No ticket type</option>
+                </select>
+              )}
               <button type="button" className="ig-st-pill ig-pd-pill ig-pd-wide-only" onClick={() => setImportOpen(true)}>{Icon.upload}Upload Data</button>
               <button type="button" className="ig-db-btn-ink ig-pd-wide-only" onClick={() => setManualRsvpOpen(true)}>{DashIcon.plus}Add Manually</button>
               <span className="ig-pd-add-menu ig-pd-narrow-only" ref={addMenuRef}>
@@ -1369,7 +1659,10 @@ function PreEventDetail() {
               </span>
             </div>
           ) : visibleRsvps.length === 0 ? (
-            <div className="ig-pd-empty"><strong>No guests match "{search}"</strong><span>Try a name, email or phone number.</span></div>
+            <div className="ig-pd-empty">
+              <strong>{search ? `No guests match "${search}"` : 'No guests with this ticket type'}</strong>
+              <span>{search ? 'Try a name, email or phone number.' : 'Pick another ticket type, or All ticket types.'}</span>
+            </div>
           ) : (
             <>
               <div className="ig-pd-table-scroll">
@@ -1379,6 +1672,7 @@ function PreEventDetail() {
                       <th scope="col">Name</th>
                       <th scope="col">Email</th>
                       <th scope="col">Phone</th>
+                      {showTierColumn && <th scope="col">Ticket</th>}
                       {(eventMeta.virtualAttendanceEnabled || physicalRsvpCount + virtualRsvpCount > 0) && <th scope="col">Mode</th>}
                       <th scope="col">QR email</th>
                       <th scope="col">Checked in</th>
@@ -1399,6 +1693,9 @@ function PreEventDetail() {
                           </td>
                           <td>{rsvp.emailAddress}</td>
                           <td>{rsvp.phoneNumber || '-'}</td>
+                          {showTierColumn && (
+                            <td>{rsvp.ticketTier ? <span className="ig-pd-tier" style={tierStyle(findTier(ticketTiers, rsvp.ticketTier))}>{rsvp.ticketTier}</span> : '-'}</td>
+                          )}
                           {(eventMeta.virtualAttendanceEnabled || physicalRsvpCount + virtualRsvpCount > 0) && (
                             <td>{rsvp.attendanceMode ? <span className={`ig-pd-mode is-${rsvp.attendanceMode}`}>{rsvp.attendanceMode === 'virtual' ? 'Virtual' : 'Physical'}</span> : '-'}</td>
                           )}
@@ -1423,7 +1720,10 @@ function PreEventDetail() {
                           <span className="ig-pd-avatar">{initialsOf(rsvp.fullName || rsvp.emailAddress)}</span>
                           <span><strong>{rsvp.fullName || rsvp.emailAddress}</strong><span>{rsvp.emailAddress}</span></span>
                         </button>
-                        {rsvp.attendanceMode && <span className={`ig-pd-mode is-${rsvp.attendanceMode}`}>{rsvp.attendanceMode === 'virtual' ? 'Virtual' : 'Physical'}</span>}
+                        <span className="ig-pd-card-tags">
+                          {rsvp.ticketTier && <span className="ig-pd-tier" style={tierStyle(findTier(ticketTiers, rsvp.ticketTier))}>{rsvp.ticketTier}</span>}
+                          {rsvp.attendanceMode && <span className={`ig-pd-mode is-${rsvp.attendanceMode}`}>{rsvp.attendanceMode === 'virtual' ? 'Virtual' : 'Physical'}</span>}
+                        </span>
                       </div>
                       <div className="ig-pd-card-foot">
                         <span className={`ig-pd-qr is-${state}`}><span aria-hidden="true" />{qrLabel[state]}</span>
@@ -1457,6 +1757,7 @@ function PreEventDetail() {
           submitting={manualRsvpSubmitting}
           onClose={() => { if (!manualRsvpSubmitting) setManualRsvpOpen(false); }}
           onSubmit={addManualRsvp}
+          ticketTiers={ticketTiers}
         />
       )}
       {importOpen && (
@@ -1465,6 +1766,7 @@ function PreEventDetail() {
           onClose={() => setImportOpen(false)}
           onImport={importGuests}
           onSendQr={() => setBulkQrConfirmOpen(true)}
+          ticketTiers={ticketTiers}
         />
       )}
       {bulkQrConfirmOpen && (
@@ -1482,7 +1784,57 @@ function PreEventDetail() {
             : 'There are no uploaded guests waiting for a QR pass right now.'}
         </DashDialog>
       )}
-      {guest && <GuestDetails rsvp={guest} preEvent={preEvent} customFormSchema={preEvent.customFormSchema || []} onClose={() => setGuest(null)} />}
+      {guest && (
+        <GuestDetails
+          rsvp={guest}
+          preEvent={preEvent}
+          customFormSchema={preEvent.customFormSchema || []}
+          onClose={() => setGuest(null)}
+          ticketTiers={ticketTiers}
+          onSetTier={setGuestTier}
+          settingTier={settingTier}
+        />
+      )}
+      {tierModal && (
+        <TicketTierModal
+          tier={tierModal.tier}
+          tiers={ticketTiers}
+          busy={tierBusy}
+          onClose={() => { if (!tierBusy) setTierModal(null); }}
+          onSave={saveTier}
+        />
+      )}
+      {tierDelete && (() => {
+        const count = tierCounts[tierDelete.name.toLowerCase()]?.guests || 0;
+        const others = ticketTiers.filter((tier) => tier.id !== tierDelete.id);
+        return (
+          <DashDialog
+            tone="danger"
+            icon={DashIcon.trash}
+            title={`Remove ${tierDelete.name}?`}
+            cancelLabel="Cancel"
+            confirmLabel="Remove ticket type"
+            busy={tierBusy}
+            onCancel={() => { if (!tierBusy) setTierDelete(null); }}
+            onConfirm={confirmDeleteTier}
+          >
+            {count === 0 ? (
+              'No guests have this ticket type.'
+            ) : (
+              <>
+                {plural(count, 'guest has', 'guests have')} this ticket type. Passes already emailed still work.
+                <label className="ig-pd-tier-move">
+                  <span>Move {count === 1 ? 'this guest' : 'these guests'} to</span>
+                  <select className="ig-pd-select" value={tierMoveTo} onChange={(event) => setTierMoveTo(event.target.value)} disabled={tierBusy}>
+                    <option value="">No ticket type</option>
+                    {others.map((tier) => <option key={tier.id} value={tier.id}>{tier.name}</option>)}
+                  </select>
+                </label>
+              </>
+            )}
+          </DashDialog>
+        );
+      })()}
     </IgDashShell>
   );
 }

@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { markLoggedOut } from '../utils/authSession';
+import { endCityMode, getCityMode } from '../utils/cityMode';
+import { getCityStatus } from '../api/cityService';
+import { clearDashboardCache } from '../api/dashboardCache';
 import { dateBadge, initialsOf, isSafeImageUrl } from '../utils/dashboardFormat';
 import '../styles/IgDash.css';
 
@@ -19,6 +22,7 @@ export const DashIcon = {
   dashboard: <svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.5" /><rect x="11" y="3" width="6" height="6" rx="1.5" /><rect x="3" y="11" width="6" height="6" rx="1.5" /><rect x="11" y="11" width="6" height="6" rx="1.5" /></svg>,
   preEvents: <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 12l2 2 4-5" /></svg>,
   events: <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M3 8h14M7 4v4M13 4v4" /></svg>,
+  cities: <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 18s5-4.6 5-9a5 5 0 00-10 0c0 4.4 5 9 5 9z" /><circle cx="10" cy="9" r="1.8" /></svg>,
   settings: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>,
   help: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17h.01" /></svg>,
   bell: <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 2a5 5 0 015 5c0 4 2 5 2 5H3s2-1 2-5a5 5 0 015-5z" /><path d="M8.5 17a1.5 1.5 0 003 0" /></svg>,
@@ -124,7 +128,9 @@ const NAV_ITEMS = [
   { key: 'dashboard', to: '/dashboard', icon: 'dashboard', label: () => 'Dashboard' },
   { key: 'pre-events', to: '/pre-events', icon: 'preEvents', label: () => 'Pre-Events', count: 'preEvents' },
   { key: 'events', to: '/programs', icon: 'events', label: (t) => t?.event?.all || 'All Events', count: 'events' },
-  { key: 'settings', to: '/settings', icon: 'settings', label: () => 'Settings' }
+  // Cities (Nov 2026): shown once the server supports it; hidden while HQ is managing a city.
+  { key: 'cities', to: '/cities', icon: 'cities', label: () => 'Cities', cities: true },
+  { key: 'settings', to: '/settings', icon: 'settings', label: () => 'Settings', ownAccountOnly: true }
 ];
 
 function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live, template, children }) {
@@ -137,6 +143,24 @@ function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live
   const accountRef = useRef(null);
   const menuButtonRef = useRef(null);
   const drawerRef = useRef(null);
+  // Cities: while HQ manages a city in this tab, account pages (Settings, Help, Notifications) are hidden.
+  const cityMode = getCityMode();
+  const managing = Boolean(cityMode);
+  const [cityStatus, setCityStatus] = useState(null);
+
+  useEffect(() => {
+    if (managing) return undefined;
+    let alive = true;
+    getCityStatus().then((status) => { if (alive) setCityStatus(status); }).catch(() => {});
+    return () => { alive = false; };
+  }, [managing]);
+
+  const backToHq = () => {
+    endCityMode();
+    clearDashboardCache();
+    navigate('/cities');
+    window.scrollTo(0, 0);
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', night ? 'dark' : 'light');
@@ -170,6 +194,7 @@ function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live
   }, [drawerOpen]);
 
   const confirmLogout = () => {
+    endCityMode();
     try {
       localStorage.removeItem('token');
       localStorage.removeItem('church');
@@ -184,7 +209,14 @@ function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live
     return value > 0 ? String(value) : '';
   };
 
-  const navList = (large) => NAV_ITEMS.map((item) => {
+  const navItems = NAV_ITEMS.filter((item) => {
+    if (item.cities) return !managing && cityStatus?.available === true;
+    if (item.ownAccountOnly) return !managing;
+    return true;
+  });
+  const pendingInvite = !managing && active !== 'cities' && cityStatus?.invites?.length > 0 ? cityStatus.invites[0] : null;
+
+  const navList = (large) => navItems.map((item) => {
     const on = item.key === active;
     return (
       <Link
@@ -236,14 +268,18 @@ function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live
               <Link to={`/program/${live.id}`}>Go to event</Link>
             </div>
           )}
-          <Link to="/help" className={`ig-db-foot-link${active === 'help' ? ' is-on' : ''}`} aria-current={active === 'help' ? 'page' : undefined} title={collapsed ? 'Help' : undefined}>
-            {DashIcon.help}<span className="ig-db-nav-label">Help</span>
-          </Link>
-          <Link to="/settings?tab=notifications" className="ig-db-foot-link" title={collapsed ? 'Notifications' : undefined}>
-            {DashIcon.bell}<span className="ig-db-nav-label">Notifications</span>
-            {unreadBadge && <span className="ig-db-badge">{unreadBadge}</span>}
-          </Link>
-          <Link to="/settings" className="ig-db-account-card" title={collapsed ? church?.name : undefined}>
+          {!managing && (
+            <>
+              <Link to="/help" className={`ig-db-foot-link${active === 'help' ? ' is-on' : ''}`} aria-current={active === 'help' ? 'page' : undefined} title={collapsed ? 'Help' : undefined}>
+                {DashIcon.help}<span className="ig-db-nav-label">Help</span>
+              </Link>
+              <Link to="/settings?tab=notifications" className="ig-db-foot-link" title={collapsed ? 'Notifications' : undefined}>
+                {DashIcon.bell}<span className="ig-db-nav-label">Notifications</span>
+                {unreadBadge && <span className="ig-db-badge">{unreadBadge}</span>}
+              </Link>
+            </>
+          )}
+          <Link to={managing ? '/dashboard' : '/settings'} className="ig-db-account-card" title={collapsed ? church?.name : undefined}>
             <WorkspaceMark church={church} />
             <span className="ig-db-account-text">
               <strong>{church?.name || 'Your workspace'}</strong>
@@ -270,14 +306,14 @@ function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live
               <button type="button" aria-pressed={!night} className={!night ? 'is-on' : ''} onClick={() => setNight(false)}>{DashIcon.sun}Day</button>
               <button type="button" aria-pressed={night} className={night ? 'is-on' : ''} onClick={() => setNight(true)}>{DashIcon.moon}Night</button>
             </div>
-            <Link
+            {!managing && <Link
               to="/settings?tab=notifications"
               className="ig-db-bell"
               aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
             >
               {DashIcon.bell}
               {unreadCount > 0 && <span className="ig-db-bell-dot" aria-hidden="true" />}
-            </Link>
+            </Link>}
             <span className="ig-db-acct" ref={accountRef}>
               <button
                 type="button"
@@ -299,8 +335,14 @@ function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live
                     </span>
                   </div>
                   <span className="ig-db-acct-rule" />
-                  <Link role="menuitem" to="/settings" onClick={() => setAccountOpen(false)}>{DashIcon.settings}Settings</Link>
-                  <Link role="menuitem" to="/settings?tab=notifications" onClick={() => setAccountOpen(false)}>{DashIcon.bell}Notifications</Link>
+                  {managing ? (
+                    <button type="button" role="menuitem" onClick={() => { setAccountOpen(false); backToHq(); }}>{DashIcon.cities}Back to HQ</button>
+                  ) : (
+                    <>
+                      <Link role="menuitem" to="/settings" onClick={() => setAccountOpen(false)}>{DashIcon.settings}Settings</Link>
+                      <Link role="menuitem" to="/settings?tab=notifications" onClick={() => setAccountOpen(false)}>{DashIcon.bell}Notifications</Link>
+                    </>
+                  )}
                   <span className="ig-db-acct-rule" />
                   <button type="button" role="menuitem" className="is-danger" onClick={() => { setAccountOpen(false); setLogoutOpen(true); }}>{DashIcon.logout}Log out</button>
                 </div>
@@ -309,7 +351,29 @@ function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live
           </div>
         </header>
 
-        <main className="ig-db-main" id="main">{children}</main>
+        <main className="ig-db-main" id="main">
+          {managing && (
+            <div className="ig-db-citybar" role="status">
+              <span className="ig-db-citybar-icon" aria-hidden="true">{DashIcon.cities}</span>
+              <span className="ig-db-citybar-text">
+                <strong>You're managing {cityMode.city.name || cityMode.city.cityName}</strong>
+                <span>Anything you create or change here belongs to {cityMode.city.cityName || 'this city'}. Changes are recorded for HQ.</span>
+              </span>
+              <button type="button" className="ig-db-citybar-btn" onClick={backToHq}>{DashIcon.chevronLeft}Back to HQ</button>
+            </div>
+          )}
+          {pendingInvite && (
+            <div className="ig-db-citybar is-invite" role="status">
+              <span className="ig-db-citybar-icon" aria-hidden="true">{DashIcon.cities}</span>
+              <span className="ig-db-citybar-text">
+                <strong>{pendingInvite.hqName} invited you to join as {pendingInvite.cityName}</strong>
+                <span>Nothing changes until you accept.</span>
+              </span>
+              <Link to="/cities" className="ig-db-citybar-btn">Review invite{DashIcon.chevronRight}</Link>
+            </div>
+          )}
+          {children}
+        </main>
       </div>
 
       {drawerOpen && (
@@ -330,14 +394,20 @@ function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live
                   {DashIcon.chevronRight}
                 </Link>
               )}
-              <Link to="/help" className={`ig-db-drawer-link${active === 'help' ? ' is-on' : ''}`} aria-current={active === 'help' ? 'page' : undefined} onClick={() => setDrawerOpen(false)}>Help</Link>
-              <Link to="/settings?tab=notifications" className="ig-db-drawer-link" onClick={() => setDrawerOpen(false)}>
-                Notifications{unreadBadge && <span className="ig-db-badge">{unreadBadge}</span>}
-              </Link>
+              {managing ? (
+                <button type="button" className="ig-db-drawer-link" onClick={() => { setDrawerOpen(false); backToHq(); }}>Back to HQ</button>
+              ) : (
+                <>
+                  <Link to="/help" className={`ig-db-drawer-link${active === 'help' ? ' is-on' : ''}`} aria-current={active === 'help' ? 'page' : undefined} onClick={() => setDrawerOpen(false)}>Help</Link>
+                  <Link to="/settings?tab=notifications" className="ig-db-drawer-link" onClick={() => setDrawerOpen(false)}>
+                    Notifications{unreadBadge && <span className="ig-db-badge">{unreadBadge}</span>}
+                  </Link>
+                </>
+              )}
               <button type="button" role="switch" aria-checked={night} className="ig-db-drawer-link" onClick={() => setNight((v) => !v)}>
                 Night mode<span className={`ig-db-switch${night ? ' is-on' : ''}`}><span /></span>
               </button>
-              <Link to="/settings" className="ig-db-account-card" onClick={() => setDrawerOpen(false)}>
+              <Link to={managing ? '/dashboard' : '/settings'} className="ig-db-account-card" onClick={() => setDrawerOpen(false)}>
                 <WorkspaceMark church={church} />
                 <span className="ig-db-account-text">
                   <strong>{church?.name || 'Your workspace'}</strong>

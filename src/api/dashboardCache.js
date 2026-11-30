@@ -1,16 +1,13 @@
 // Remembers the workspace summary (counts, live event, notifications) for a short time,
 // so moving between dashboard pages does not wait on the server every time.
 // Any change saved anywhere in the app clears it (see axios.js), and so does signing out.
+import { getActiveToken } from '../utils/cityMode';
+
 const TTL_MS = 30 * 1000;
 const entries = new Map();
 
-const currentToken = () => {
-  try {
-    return localStorage.getItem('token') || '';
-  } catch (error) {
-    return '';
-  }
-};
+// Kept per sign-in, so a city HQ is managing never shows HQ's own numbers (or the other way round).
+const currentToken = () => getActiveToken();
 
 const keyFor = (parts) => `${currentToken()}|${parts.join('|')}`;
 

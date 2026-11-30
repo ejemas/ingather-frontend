@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { QRCodeCanvas } from 'qrcode.react';
 import { getRsvpPass } from '../api/preEventService';
+import { tierStyle } from '../utils/ticketTiers';
 import '../styles/IgPass.css';
 
 const PUBLIC_ORIGIN = 'https://ingather.app';
@@ -99,6 +100,8 @@ function RsvpCheckinPage() {
   const closed = Boolean(event.checkInClosed) && !checkedIn;
   const venue = [event.venueName, event.city].filter(Boolean).join(', ');
   const isOnline = pass?.attendanceMode === 'virtual';
+  // The guest's ticket type (VIP, Regular ...) when the organiser set one.
+  const ticketTier = pass?.ticketTier && pass.ticketTier.name ? pass.ticketTier : null;
 
   return (
     <main className="ig-ps">
@@ -114,6 +117,7 @@ function RsvpCheckinPage() {
                 <>
                   <span>{offline ? 'Ingather RSVP' : event.organizerName}</span>
                   <strong>{offline ? 'Your pass' : event.title}</strong>
+                  {!offline && ticketTier && <span className="ig-ps-tier" style={tierStyle(ticketTier)}>{ticketTier.name}</span>}
                 </>
               )}
             </div>
@@ -123,6 +127,7 @@ function RsvpCheckinPage() {
             <dl className="ig-ps-details">
               <div><dt>Guest</dt><dd>{loading ? <span className="ig-ps-sk" /> : (pass.guestName || 'Guest')}</dd></div>
               <div><dt>Attending</dt><dd>{loading ? <span className="ig-ps-sk" /> : attendingLabel(pass)}</dd></div>
+              {!loading && ticketTier && <div><dt>Ticket</dt><dd>{ticketTier.name}</dd></div>}
               <div><dt>Date</dt><dd>{loading ? <span className="ig-ps-sk" /> : (shortDate(event.eventDate) || 'To be announced')}</dd></div>
               <div><dt>Time</dt><dd>{loading ? <span className="ig-ps-sk" /> : (shortTime(event.eventDate) || 'To be announced')}</dd></div>
               {(loading || (venue && !isOnline)) && (

@@ -80,3 +80,11 @@
 @media (prefers-reduced-motion: reduce) {
   .ig-ps-ticket, .ig-ps-sk { animation: none; }
 }
+
+/* Ticket type badge (VIP, Regular ...) when the organiser set one. */
+.ig-ps-banner-text > .ig-ps-tier {
+  align-self: flex-start; max-width: 100%; margin-top: 6px;
+  padding: 3px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.02em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}

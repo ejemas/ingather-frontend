@@ -5,6 +5,7 @@ import { checkInRsvpFromScanner, getRsvpScannerInfo } from '../api/rsvpScannerSe
 import { isSoundMuted, toggleSoundMuted, playSuccessSound, playErrorSound } from '../utils/scanSounds';
 import { useToast } from '../components/Toast';
 import { formatNumber, formatTime, parseDateOnly } from '../utils/dashboardFormat';
+import { tierStyle } from '../utils/ticketTiers';
 import '../styles/IgUsher.css';
 
 const RECENT_LIMIT = 8;
@@ -51,6 +52,21 @@ const saveRecent = (key, list) => {
   }
 };
 
+// The guest's ticket type from the server ({ name, note, bg, fg }), or null.
+const cleanTier = (value) => (value && typeof value === 'object' && value.name ? value : null);
+
+// A big coloured band so ushers see the ticket type at a glance, with the organiser's note.
+function TierBand({ tier }) {
+  if (!tier) return null;
+  return (
+    <div className="ig-us-tier" style={tierStyle(tier)}>
+      <span>Ticket</span>
+      <strong>{tier.name}</strong>
+      {tier.note && <em>{tier.note}</em>}
+    </div>
+  );
+}
+
 const Icon = {
   soundOn: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" /></svg>,
   soundOff: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z" /><path d="M17 9l5 6M22 9l-5 6" /></svg>,
@@ -92,6 +108,9 @@ function RsvpScannerPage() {
   const [pageError, setPageError] = useState('');
   const [screen, setScreen] = useState('scan');
   const [guest, setGuest] = useState(null);
+  // Ticket type of the pass just scanned (VIP, Regular ...), and the name on an already used pass.
+  const [tier, setTier] = useState(null);
+  const [usedName, setUsedName] = useState('');
   const [count, setCount] = useState(0);
   const [recent, setRecent] = useState(() => readRecent(recentKey));
   const [code, setCode] = useState('');
@@ -149,11 +168,13 @@ function RsvpScannerPage() {
     try {
       const response = await checkInRsvpFromScanner(scannerToken, token);
       const attendee = response.attendee || {};
+      const ticketTier = cleanTier(response.ticketTier);
       setGuest(attendee);
+      setTier(ticketTier);
       setCount((prev) => (Number.isFinite(Number(response.attendeeTotal)) ? Number(response.attendeeTotal) : prev + 1));
       setScreen('success');
       setCode('');
-      addRecent({ label: attendee.fullName || attendee.emailAddress || maskCode(token), status: 'in' });
+      addRecent({ label: attendee.fullName || attendee.emailAddress || maskCode(token), status: 'in', tier: ticketTier ? ticketTier.name : '' });
       playSuccessSound();
     } catch (error) {
       const status = error.response?.status;
@@ -163,8 +184,11 @@ function RsvpScannerPage() {
         toast.error('No internet connection. Check your data or Wi-Fi, then scan again.');
         backToScanning();
       } else if (status === 409 || data.alreadyCheckedIn) {
+        const ticketTier = cleanTier(data.ticketTier);
+        setTier(ticketTier);
+        setUsedName(typeof data.guestName === 'string' ? data.guestName : '');
         setScreen('already');
-        addRecent({ label: maskCode(token), status: 'used', code: true });
+        addRecent({ label: maskCode(token), status: 'used', code: true, tier: ticketTier ? ticketTier.name : '' });
         playErrorSound();
       } else if (/has ended/i.test(message)) {
         setProgram((prev) => (prev ? { ...prev, isActive: false } : prev));
@@ -262,6 +286,8 @@ function RsvpScannerPage() {
 
   const scanNext = () => {
     setGuest(null);
+    setTier(null);
+    setUsedName('');
     setScreen('scan');
   };
 
@@ -341,6 +367,7 @@ function RsvpScannerPage() {
             <span className="ig-us-kicker">Checked in</span>
             <strong className="ig-us-name">{guest?.fullName || guest?.emailAddress || 'RSVP guest'}</strong>
             {chips.length > 0 && <span className="ig-us-chips">{chips.map((chip) => <span key={chip}>{chip}</span>)}</span>}
+            <TierBand tier={tier} />
           </div>
         )}
 
@@ -348,7 +375,8 @@ function RsvpScannerPage() {
           <div className="ig-us-panel is-already" role="alert">
             <span className="ig-us-icon is-peach">{Icon.alert}</span>
             <strong className="ig-us-h">Pass already used</strong>
-            <p>This RSVP has already checked in. Don't let a second person in on the same pass.</p>
+            <p>{usedName ? `${usedName} has already checked in.` : 'This RSVP has already checked in.'} Don't let a second person in on the same pass.</p>
+            <TierBand tier={tier} />
             <span className="ig-us-note">Guest says it's wrong? Check the attendee list on the dashboard.</span>
           </div>
         )}
@@ -410,7 +438,7 @@ function RsvpScannerPage() {
             <span className="ig-us-recent-title">Recent on this phone</span>
             {recent.slice(0, RECENT_SHOWN).map((item) => (
               <div key={`${item.at}-${item.label}`} className="ig-us-recent-row">
-                <span className={item.code ? 'is-code' : ''}>{item.label}</span>
+                <span className={item.code ? 'is-code' : ''}>{item.label}{item.tier ? <b className="ig-us-recent-tier">{item.tier}</b> : null}</span>
                 <span className={`is-${item.status}`}>
                   {item.status === 'in' ? 'Checked in' : item.status === 'used' ? 'Already used' : 'Not recognised'}, {clock(new Date(item.at))}
                 </span>

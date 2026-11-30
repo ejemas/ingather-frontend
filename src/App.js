@@ -18,6 +18,8 @@ const ScanPage = lazy(() => import('./pages/ScanPage'));
 const PreEvents = lazy(() => import('./pages/PreEvents'));
 const CreatePreEvent = lazy(() => import('./pages/CreatePreEvent'));
 const PreEventDetail = lazy(() => import('./pages/PreEventDetail'));
+const Cities = lazy(() => import('./pages/Cities'));
+const CityInvite = lazy(() => import('./pages/CityInvite'));
 const RsvpPage = lazy(() => import('./pages/RsvpPage'));
 const RsvpCheckinPage = lazy(() => import('./pages/RsvpCheckinPage'));
 const RsvpScannerPage = lazy(() => import('./pages/RsvpScannerPage'));
@@ -59,6 +61,8 @@ function App() {
                 <Route path="/pre-events" element={<PreEvents />} />
                 <Route path="/pre-events/create" element={<CreatePreEvent />} />
                 <Route path="/pre-events/:id" element={<PreEventDetail />} />
+                <Route path="/cities" element={<Cities />} />
+                <Route path="/city-invite/:token" element={<CityInvite />} />
                 <Route path="/create-program" element={<CreateProgram />} />
                 <Route path="/program/:id" element={<ProgramDetail />} />
                 <Route path="/program/:id/edit" element={<CreateProgram />} />

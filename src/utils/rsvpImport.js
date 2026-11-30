@@ -220,6 +220,31 @@ export const detectImportMapping = (headers) => {
   return mapping;
 };
 
+// Ticket types (Nov 2026): an optional column with each guest's ticket type (VIP, Regular, Front Row ...).
+export const MAX_TICKET_TYPE_LENGTH = 60;
+// "  VIP   ticket " -> "VIP ticket" (the server cleans names the same way).
+// Control characters become spaces (done without a regex so the build's lint rules stay happy).
+export const normalizeTicketType = (value) => Array.from(String(value ?? ''))
+  .map((ch) => { const code = ch.charCodeAt(0); return code < 32 || code === 127 ? ' ' : ch; })
+  .join('')
+  .replace(/\s+/g, ' ')
+  .trim();
+
+// Guesses the ticket type column from its heading ("Ticket Type", "Tier", "Category" ...).
+// Returns the column index as a string, or '' when there is no such column.
+export const detectTicketTypeColumn = (headers, taken = []) => {
+  const used = new Set(taken.filter(value => value !== '' && value !== undefined).map(String));
+  const exact = new Set(['tickettype', 'ticket', 'tickets', 'tier', 'tickettier', 'tickettypeoptional', 'type', 'category', 'ticketcategory', 'class', 'ticketclass', 'pass', 'passtype']);
+  let found = '';
+  (headers || []).forEach((header, index) => {
+    if (found !== '' || used.has(String(index))) return;
+    const normalized = normalizeHeader(header);
+    if (!normalized) return;
+    if (exact.has(normalized) || normalized.includes('ticket') || normalized.includes('tier')) found = String(index);
+  });
+  return found;
+};
+
 export const buildImportPreview = ({ rows }, mapping) => {
   if (mapping.fullName === '' || mapping.emailAddress === '') {
     throw new Error('Map the Full Name and Email Address columns.');
@@ -228,6 +253,11 @@ export const buildImportPreview = ({ rows }, mapping) => {
   const emailIndex = Number(mapping.emailAddress);
   if (!Number.isInteger(fullNameIndex) || !Number.isInteger(emailIndex) || fullNameIndex === emailIndex) {
     throw new Error('Map different spreadsheet columns to Full Name and Email Address.');
+  }
+  const hasTicketColumn = mapping.ticketType !== undefined && mapping.ticketType !== '';
+  const ticketIndex = hasTicketColumn ? Number(mapping.ticketType) : -1;
+  if (hasTicketColumn && (!Number.isInteger(ticketIndex) || ticketIndex === fullNameIndex || ticketIndex === emailIndex)) {
+    throw new Error('Choose a different column for Ticket type than for name and email.');
   }
 
   const seenEmails = new Set();
@@ -245,7 +275,15 @@ export const buildImportPreview = ({ rows }, mapping) => {
     else if (!emailAddress) reason = 'Email Address is required.';
     else if (!isValidEmail(emailAddress)) reason = 'Enter a valid email address.';
 
-    const normalizedRow = { sourceRow: row.sourceRow, fullName, emailAddress };
+    const ticketType = hasTicketColumn ? normalizeTicketType(row.values[ticketIndex]) : '';
+    if (!reason && ticketType.length > MAX_TICKET_TYPE_LENGTH) {
+      reason = `Ticket type must be ${MAX_TICKET_TYPE_LENGTH} characters or fewer.`;
+    }
+
+    // ticketType is only added when the file has one, so imports without the column are unchanged.
+    const normalizedRow = ticketType
+      ? { sourceRow: row.sourceRow, fullName, emailAddress, ticketType }
+      : { sourceRow: row.sourceRow, fullName, emailAddress };
     if (reason) {
       invalidRows.push({ ...normalizedRow, type: 'invalid', reason });
     } else if (seenEmails.has(emailAddress)) {

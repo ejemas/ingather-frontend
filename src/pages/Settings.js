@@ -15,6 +15,7 @@ import { evaluatePassword, passwordProblem } from '../components/AccountLayout';
 import { useEventTemplate } from '../context/EventTemplateContext';
 import { getEventTemplate } from '../config/eventTemplates';
 import { localToday } from '../utils/dashboardFormat';
+import { getCityStatus } from '../api/cityService';
 
 const TABS = [['workspace', 'Workspace'], ['password', 'Password'], ['notifications', 'Notifications']];
 
@@ -174,6 +175,8 @@ function Settings() {
 
   // Workspace form
   const [form, setForm] = useState({ churchName: '', branchName: '', location: '' });
+  // Cities: a city account keeps the name its HQ gave it, so those two fields are read-only.
+  const [cityHq, setCityHq] = useState('');
   const [formErrors, setFormErrors] = useState({});
   const [formMessage, setFormMessage] = useState('');
   const [savingWork, setSavingWork] = useState(false);
@@ -219,6 +222,9 @@ function Settings() {
       return undefined;
     }
     let alive = true;
+    getCityStatus()
+      .then((status) => { if (alive) setCityHq(status?.role === 'city' ? status.hqName || 'your HQ' : ''); })
+      .catch(() => {});
     (async () => {
       setLoadError('');
       try {
@@ -460,11 +466,12 @@ function Settings() {
         </div>
 
         <Field id="st-name" label={template.organization?.nameLabel || 'Organization name'} error={formErrors.churchName}>
-          <input id="st-name" value={form.churchName} onChange={(e) => updateForm('churchName', e.target.value)} placeholder="Enter your name" maxLength={120} autoComplete="organization" aria-invalid={Boolean(formErrors.churchName) || undefined} aria-describedby={formErrors.churchName ? 'st-name-error' : undefined} />
+          <input id="st-name" value={form.churchName} onChange={(e) => updateForm('churchName', e.target.value)} placeholder="Enter your name" maxLength={120} autoComplete="organization" aria-invalid={Boolean(formErrors.churchName) || undefined} aria-describedby={formErrors.churchName ? 'st-name-error' : cityHq ? 'st-name-city' : undefined} readOnly={Boolean(cityHq)} />
+          {cityHq && <span className="ig-st-hint" id="st-name-city">Set by {cityHq}. Ask them if it needs to change.</span>}
         </Field>
         <div className="ig-st-row">
           <Field id="st-branch" label={template.organization?.branchLabel || 'Team, branch, or location'} error={formErrors.branchName}>
-            <input id="st-branch" value={form.branchName} onChange={(e) => updateForm('branchName', e.target.value)} placeholder="Enter team, branch, or location" maxLength={120} aria-invalid={Boolean(formErrors.branchName) || undefined} aria-describedby={formErrors.branchName ? 'st-branch-error' : undefined} />
+            <input id="st-branch" value={form.branchName} onChange={(e) => updateForm('branchName', e.target.value)} placeholder="Enter team, branch, or location" maxLength={120} aria-invalid={Boolean(formErrors.branchName) || undefined} aria-describedby={formErrors.branchName ? 'st-branch-error' : undefined} readOnly={Boolean(cityHq)} />
           </Field>
           <Field id="st-location" label="Location or address">
             <input id="st-location" value={form.location} onChange={(e) => updateForm('location', e.target.value)} placeholder="Street, area, city" maxLength={200} autoComplete="street-address" />
