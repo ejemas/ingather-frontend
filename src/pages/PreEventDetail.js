@@ -1407,6 +1407,31 @@ function PreEventDetail() {
           )}
         </div>
 
+        {/* ---------- Event details (saved with Save Settings) ---------- */}
+        <section className="ig-db-card ig-pd-eventinfo" aria-labelledby="ig-pd-eventinfo-title">
+          <span className="ig-db-card-title"><strong id="ig-pd-eventinfo-title">Event details</strong><span>What guests see at the top of your RSVP page. Saved with Save Settings.</span></span>
+          <div className="ig-pd-eventinfo-row">
+            <div className="ig-st-field">
+              <label htmlFor="ig-pd-title">Event name</label>
+              <input id="ig-pd-title" value={eventMeta.title} onChange={(event) => updateMeta('title', event.target.value)} placeholder="Lagos Builders Summit" maxLength={255} />
+            </div>
+            <div className="ig-st-field">
+              <label htmlFor="ig-pd-date">Date and time</label>
+              <input id="ig-pd-date" type="datetime-local" value={eventMeta.eventDate} onChange={(event) => updateMeta('eventDate', event.target.value)} />
+            </div>
+          </div>
+          {dateEdited && (
+            <span className="ig-pd-hint">
+              Guests see the new time on the RSVP page and their QR pass. They are not emailed about it.
+              {linkedProgramId ? ' Your linked live event keeps its own date, so update it too if it moved.' : ''}
+            </span>
+          )}
+          <div className="ig-st-field">
+            <label htmlFor="ig-pd-desc">Description</label>
+            <textarea id="ig-pd-desc" className="ig-pd-textarea" value={eventMeta.description} onChange={(event) => updateMeta('description', event.target.value)} placeholder="Tell guests what to expect and who it's for." rows={4} maxLength={5000} />
+          </div>
+        </section>
+
         {/* ---------- Chart + questions | settings ---------- */}
         <div className="ig-pd-grid">
           <section className="ig-db-card ig-pd-left" aria-label="Registrations and questions">
@@ -1477,27 +1502,6 @@ function PreEventDetail() {
           </section>
 
           <section className="ig-db-card ig-pd-settings" aria-labelledby="ig-pd-settings-title">
-            <span className="ig-db-card-title"><strong id="ig-pd-details-title">Event details</strong><span>What guests see at the top of your RSVP page</span></span>
-            <div className="ig-st-field">
-              <label htmlFor="ig-pd-title">Event name</label>
-              <input id="ig-pd-title" value={eventMeta.title} onChange={(event) => updateMeta('title', event.target.value)} placeholder="Lagos Builders Summit" maxLength={255} />
-            </div>
-            <div className="ig-st-field">
-              <label htmlFor="ig-pd-date">Date and time</label>
-              <input id="ig-pd-date" type="datetime-local" value={eventMeta.eventDate} onChange={(event) => updateMeta('eventDate', event.target.value)} />
-              {dateEdited && (
-                <span className="ig-pd-hint">
-                  Guests see the new time on the RSVP page and their QR pass. They are not emailed about it.
-                  {linkedProgramId ? ' Your linked live event keeps its own date, so update it too if it moved.' : ''}
-                </span>
-              )}
-            </div>
-            <div className="ig-st-field">
-              <label htmlFor="ig-pd-desc">Description</label>
-              <textarea id="ig-pd-desc" className="ig-pd-textarea" value={eventMeta.description} onChange={(event) => updateMeta('description', event.target.value)} placeholder="Tell guests what to expect and who it's for." rows={4} maxLength={5000} />
-            </div>
-
-            <div className="ig-pd-divider" aria-hidden="true" />
             <span className="ig-db-card-title"><strong id="ig-pd-settings-title">Visibility and Live Link</strong><span>Who can find this page, and which event it checks guests into</span></span>
             <Switch id="ig-pd-discover" checked={eventMeta.discoverEnabled} onChange={(v) => updateMeta('discoverEnabled', v)} title="Show on Discover Events" description="List this page publicly on the Discover section." />
             <div className="ig-st-row">
