@@ -125,3 +125,14 @@ export const getRsvpPass = async (token) => {
   const response = await PublicAPI.get(`/pre-events/pass/${encodeURIComponent(token)}`);
   return response.data;
 };
+
+// City picker (Dec 2026): on an HQ's own RSVP page, guests choose their city and go to that city's RSVP page.
+export const getCityPicker = async (preEventId) => {
+  const response = await API.get(`/cities/picker/${preEventId}`);
+  return response.data;
+};
+
+export const saveCityPicker = async (preEventId, { enabled, routes }) => {
+  const response = await API.put(`/cities/picker/${preEventId}`, { enabled, routes });
+  return response.data;
+};

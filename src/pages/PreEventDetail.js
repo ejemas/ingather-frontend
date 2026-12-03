@@ -17,6 +17,7 @@ import { getDashboardBootstrap, getPrograms } from '../api/programService';
 import IgDashShell, { DashIcon, DashDialog } from '../components/IgDashShell';
 import IgQuestionModal from '../components/IgQuestionModal';
 import IgImportModal from '../components/IgImportModal';
+import IgCityPickerCard from '../components/IgCityPickerCard';
 import { useToast } from '../components/Toast';
 import { useEventTemplate } from '../context/EventTemplateContext';
 import { MAX_CUSTOM_FIELDS, formatCustomAnswer } from '../utils/customFields';
@@ -1431,6 +1432,9 @@ function PreEventDetail() {
             <textarea id="ig-pd-desc" className="ig-pd-textarea" value={eventMeta.description} onChange={(event) => updateMeta('description', event.target.value)} placeholder="Tell guests what to expect and who it's for." rows={4} maxLength={5000} />
           </div>
         </section>
+
+        {/* ---------- City picker (HQ accounts with cities only) ---------- */}
+        <IgCityPickerCard preEventId={preEvent.id} />
 
         {/* ---------- Chart + questions | settings ---------- */}
         <div className="ig-pd-grid">

@@ -442,3 +442,7 @@
 @media (prefers-reduced-motion: reduce) {
   .ig-rv *, .ig-rv *::before, .ig-rv *::after { animation: none !important; transition: none !important; }
 }
+
+/* City picker: an HQ page where guests choose their city before RSVPing on that city's page. */
+.ig-rv-citylist { grid-template-columns: minmax(0, 1fr); }
+.ig-rv-citypick .ig-wl-submit:disabled { cursor: not-allowed; }

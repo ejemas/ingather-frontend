@@ -267,6 +267,37 @@ function CityCard({ city, opening, onOpen, onAction, eventsWord }) {
   );
 }
 
+// An existing account HQ invited to join as a city. Shown in the same grid as the cities so HQ
+// doesn't miss it; it becomes a normal city card once the account accepts.
+function PendingCityCard({ invite, busy, onWithdraw }) {
+  return (
+    <article className="ig-ct-card is-pending">
+      <div className="ig-ct-card-top">
+        <span className="ig-ct-pin" aria-hidden="true">{DashIcon.cities}</span>
+        <span className="ig-ct-card-title">
+          <strong>{invite.cityName}</strong>
+          <span>Invited to join with its own account</span>
+        </span>
+      </div>
+
+      <div className="ig-ct-lead">
+        <span className="ig-ct-lead-text">
+          <span>Invited account</span>
+          <strong title={invite.email}>{invite.email}</strong>
+        </span>
+        <span className="ig-ct-pill is-invited">Waiting to accept</span>
+      </div>
+
+      <p className="ig-ct-pending-note">This city appears here with its numbers once the account accepts your invite.</p>
+
+      <div className="ig-ct-card-foot">
+        <span className="ig-ct-origin">{shortDate(invite.createdAt) ? `Invited ${shortDate(invite.createdAt)}` : 'Invite sent'}</span>
+        <button type="button" className="ig-db-btn-ghost ig-ct-open" disabled={busy} onClick={() => onWithdraw(invite)}>Withdraw invite</button>
+      </div>
+    </article>
+  );
+}
+
 /* ---------------- Page ---------------- */
 
 function Cities() {
@@ -444,6 +475,7 @@ function Cities() {
   const loading = !loadError && (status === null || (isHqView && overview === null));
   const hqName = overview?.hq?.name || boot?.church?.churchName || '';
   const cities = overview?.cities || [];
+  const pendingJoins = overview?.pendingJoins || [];
   const totals = overview?.totals;
   // The organisation's own word for events ("events", "gatherings", "services"...).
   const eventsWord = String(template?.event?.plural || 'Events').toLowerCase();
@@ -552,7 +584,7 @@ function Cities() {
           </div>
         )}
 
-        {cities.length === 0 ? (
+        {cities.length === 0 && pendingJoins.length === 0 ? (
           <div className="ig-pe-empty">
             <span className="ig-ct-pin is-xl" aria-hidden="true">{DashIcon.cities}</span>
             <strong>No cities yet.</strong>
@@ -562,21 +594,10 @@ function Cities() {
         ) : (
           <div className="ig-ct-grid">
             {cities.map((city) => <CityCard key={city.id} city={city} opening={opening} onOpen={open} onAction={onAction} eventsWord={eventsWord} />)}
+            {pendingJoins.map((invite) => (
+              <PendingCityCard key={`invite-${invite.id}`} invite={invite} busy={busy} onWithdraw={(item) => run(() => cancelJoinInvite(item.id))} />
+            ))}
           </div>
-        )}
-
-        {overview?.pendingJoins?.length > 0 && (
-          <section className="ig-db-card ig-ct-pending" aria-labelledby="ig-ct-pending-title">
-            <span className="ig-db-card-title"><strong id="ig-ct-pending-title">Waiting to accept</strong><span>Existing accounts you invited. They appear above once they accept.</span></span>
-            <ul>
-              {overview.pendingJoins.map((invite) => (
-                <li key={invite.id}>
-                  <span><strong>{invite.cityName}</strong><span>{invite.email}</span></span>
-                  <button type="button" className="ig-pd-text-btn" disabled={busy} onClick={() => run(() => cancelJoinInvite(invite.id))}>Withdraw</button>
-                </li>
-              ))}
-            </ul>
-          </section>
         )}
       </>
     );

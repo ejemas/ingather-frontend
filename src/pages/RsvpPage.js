@@ -263,6 +263,8 @@ function RsvpPage({ previewEvent = null }) {
   const [shareNote, setShareNote] = useState('');
   const [bannerFailed, setBannerFailed] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
+  // City picker: on an HQ page, the city the guest chose (its RSVP page link).
+  const [pickedCity, setPickedCity] = useState('');
 
   useEffect(() => {
     if (isPreview) return undefined;
@@ -511,6 +513,15 @@ function RsvpPage({ previewEvent = null }) {
   const rsvpOpen = preEvent.isRsvpActive && !rsvpEnded;
   const disabled = !rsvpOpen || submitting;
   const fieldClass = (key) => `ig-wl-field ${errors[key] ? 'has-error' : ''}`;
+  // City picker: HQ's page lists its cities; each guest continues to their city's own RSVP page.
+  const cityOptions = !isPreview && Array.isArray(preEvent.cityPicker?.options)
+    ? preEvent.cityPicker.options.filter((option) => option && option.slug && option.cityName)
+    : [];
+  const goToCity = (event) => {
+    event.preventDefault();
+    if (!pickedCity) return;
+    window.location.assign(`/rsvp/${encodeURIComponent(pickedCity)}`);
+  };
 
   const aboutSection = (
     <section className="ig-rv-about" aria-labelledby="rsvp-about-title">
@@ -669,6 +680,32 @@ function RsvpPage({ previewEvent = null }) {
               </p>
               <Link to="/discover" className="ig-rv-btn-primary is-wide">Find other events</Link>
             </div>
+          ) : cityOptions.length > 0 ? (
+            <form className="ig-rv-card ig-wl-form ig-rv-form ig-rv-citypick" onSubmit={goToCity} noValidate>
+              <div className="ig-rv-form-head">
+                <h2>Choose your <span className="ig-wl-mark">city</span></h2>
+                <p>Pick where you'll attend. You'll RSVP on that city's page and get your QR pass from there.</p>
+              </div>
+              <fieldset className="ig-rv-group">
+                <legend>Which city will you attend in?</legend>
+                <div className="ig-rv-mode ig-rv-citylist">
+                  {cityOptions.map((option) => (
+                    <label key={option.slug} className={pickedCity === option.slug ? 'is-on' : ''}>
+                      <input
+                        type="radio"
+                        name="rsvpCity"
+                        value={option.slug}
+                        checked={pickedCity === option.slug}
+                        onChange={(event) => setPickedCity(event.target.value)}
+                      />
+                      {option.cityName}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <button type="submit" className="ig-wl-submit ig-rv-submit" disabled={!pickedCity}>Continue</button>
+              <p className="ig-rv-fineprint">Your details are shared with the city's host on the next page.</p>
+            </form>
           ) : (
             <form className="ig-rv-card ig-wl-form ig-rv-form" onSubmit={handleSubmit} noValidate>
               <div className="ig-rv-form-head">
