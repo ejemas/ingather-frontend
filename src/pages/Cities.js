@@ -57,8 +57,11 @@ function AddCityModal({ hqName, busy, onClose, onSubmit }) {
   const [mode, setMode] = useState('new');
   const [cityName, setCityName] = useState('');
   const [email, setEmail] = useState('');
+  // New city accounts only: add the city now and its lead later (from the city's ⋯ menu).
+  const [leadLater, setLeadLater] = useState(false);
   const [errors, setErrors] = useState({});
   const nameRef = useRef(null);
+  const skipLead = mode === 'new' && leadLater;
   useDialogKeys(onClose, busy);
   useEffect(() => { nameRef.current?.focus(); }, []);
 
@@ -67,10 +70,10 @@ function AddCityModal({ hqName, busy, onClose, onSubmit }) {
     const next = {};
     const name = cityName.replace(/\s+/g, ' ').trim();
     if (name.length < 2) next.cityName = 'Give the city a name, for example Warri.';
-    if (!isEmail(email)) next.email = mode === 'new' ? "Enter the lead's email address." : "Enter the email the account signs in with.";
+    if (!skipLead && !isEmail(email)) next.email = mode === 'new' ? "Enter the lead's email address." : "Enter the email the account signs in with.";
     setErrors(next);
     if (Object.keys(next).length) return;
-    onSubmit({ cityName: name, email: email.trim().toLowerCase(), mode });
+    onSubmit(skipLead ? { cityName: name, mode, skipLead: true } : { cityName: name, email: email.trim().toLowerCase(), mode });
   };
 
   const preview = `${hqName || 'Your HQ'} · ${cityName.replace(/\s+/g, ' ').trim() || 'City'}`;
@@ -97,7 +100,7 @@ function AddCityModal({ hqName, busy, onClose, onSubmit }) {
           <div className="ig-ct-modes" role="radiogroup" aria-label="How to set it up">
             <button type="button" role="radio" aria-checked={mode === 'new'} className={mode === 'new' ? 'is-on' : ''} onClick={() => setMode('new')} disabled={busy}>
               <strong>New city account</strong>
-              <span>We create the city and email the lead to set a password. Its events and guests stay with your HQ.</span>
+              <span>We create the city and email the lead to set a password, now or later. Its events and guests stay with your HQ.</span>
             </button>
             <button type="button" role="radio" aria-checked={mode === 'existing'} className={mode === 'existing' ? 'is-on' : ''} onClick={() => setMode('existing')} disabled={busy}>
               <strong>Invite an existing account</strong>
@@ -106,6 +109,17 @@ function AddCityModal({ hqName, busy, onClose, onSubmit }) {
           </div>
         </fieldset>
 
+        {mode === 'new' && (
+          <button type="button" role="switch" aria-checked={leadLater} className={`ig-pd-toggle${leadLater ? ' is-on' : ''}`} onClick={() => { setLeadLater((v) => !v); setErrors((e) => ({ ...e, email: '' })); }} disabled={busy}>
+            <span>
+              <strong>Add the lead later</strong>
+              <span>Set up the city and its RSVP pages now. Add the lead from the city's ⋯ menu when you have their email.</span>
+            </span>
+            <span className={`ig-db-switch${leadLater ? ' is-on' : ''}`}><span /></span>
+          </button>
+        )}
+
+        {!skipLead && (
         <div className={`ig-st-field${errors.email ? ' has-error' : ''}`}>
           <label htmlFor="ig-ct-email">{mode === 'new' ? "Lead's email" : "The account's sign-in email"}</label>
           <input id="ig-ct-email" type="email" value={email} onChange={(event) => { setEmail(event.target.value); setErrors((e) => ({ ...e, email: '' })); }} placeholder={mode === 'new' ? 'lead@example.com' : 'warri@example.com'} maxLength={255} autoComplete="off" disabled={busy} />
@@ -113,6 +127,7 @@ function AddCityModal({ hqName, busy, onClose, onSubmit }) {
             <span className="ig-pd-hint">{mode === 'new' ? "They sign in with this email. It can't already have an Ingather account." : 'They get an email and a notice on their dashboard to accept or decline.'}</span>
           )}
         </div>
+        )}
 
         <div className="ig-db-dialog-actions">
           <button type="button" className="ig-db-btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
