@@ -687,7 +687,7 @@ function PreEventDetail() {
   const [page, setPage] = useState(0);
   const [programOptions, setProgramOptions] = useState([]);
   const [linkedProgramId, setLinkedProgramId] = useState('');
-  const [eventMeta, setEventMeta] = useState({ venueName: '', city: '', discoverEnabled: false, virtualAttendanceEnabled: false, communityLinks: [], closeEarly: false, rsvpClosesAt: '' });
+  const [eventMeta, setEventMeta] = useState({ title: '', eventDate: '', description: '', venueName: '', city: '', discoverEnabled: false, virtualAttendanceEnabled: false, communityLinks: [], closeEarly: false, rsvpClosesAt: '' });
   const [customFormSchema, setCustomFormSchema] = useState([]);
   const [rsvpFields, setRsvpFields] = useState({});
   const [rsvpFieldConfig, setRsvpFieldConfig] = useState({ textareaLabel: FIELD_LABELS.textarea, requiredFields: {} });
@@ -725,6 +725,9 @@ function PreEventDetail() {
     setPreEvent(event);
     setLinkedProgramId(event?.programId ? String(event.programId) : '');
     setEventMeta({
+      title: event?.title || '',
+      eventDate: toLocalInput(event?.eventDate),
+      description: event?.description || '',
       venueName: event?.venueName || '',
       city: event?.city || '',
       discoverEnabled: event?.discoverEnabled === true,
@@ -864,6 +867,10 @@ function PreEventDetail() {
   const rsvpEndsMs = preEvent?.rsvpEndsAt ? new Date(preEvent.rsvpEndsAt).getTime() : NaN;
   const rsvpEnded = Boolean(preEvent) && (preEvent.rsvpEnded === true || (!Number.isNaN(rsvpEndsMs) && Date.now() >= rsvpEndsMs));
   const autoCloseMs = preEvent ? new Date(preEvent.eventDate).getTime() + RSVP_GRACE_MS : NaN;
+  const dateEdited = Boolean(preEvent) && eventMeta.eventDate !== toLocalInput(preEvent.eventDate);
+  // The RSVP closing hints follow the start time being typed, before it is saved.
+  const draftStartMs = dateEdited ? new Date(eventMeta.eventDate).getTime() : NaN;
+  const draftAutoCloseMs = Number.isNaN(draftStartMs) ? autoCloseMs : draftStartMs + RSVP_GRACE_MS;
   // A page closed by the organizer's own earlier time can reopen by moving that time; the 12-hour limit can't be moved.
   const canReopenByTime = rsvpEnded && Boolean(preEvent?.rsvpClosesAt) && Date.now() < autoCloseMs;
   const quotaPct = qrEmailQuota.limit > 0 ? Math.max(0, Math.min(100, Math.round((qrEmailQuota.remaining / qrEmailQuota.limit) * 100))) : 0;
@@ -946,6 +953,24 @@ function PreEventDetail() {
 
   const saveSettings = async () => {
     if (!preEvent) return;
+    const title = eventMeta.title.trim();
+    if (!title) {
+      toast.error('Add an event name.');
+      document.getElementById('ig-pd-title')?.focus();
+      return;
+    }
+    // The start time is sent as saved unless the host changed it, so an untouched date never shifts.
+    const dateChanged = eventMeta.eventDate !== toLocalInput(preEvent.eventDate);
+    const newStart = new Date(eventMeta.eventDate);
+    let dateProblem = '';
+    if (!eventMeta.eventDate || Number.isNaN(newStart.getTime())) dateProblem = 'Pick the date and time the event starts.';
+    else if (dateChanged && newStart.getTime() <= Date.now()) dateProblem = 'That start time has already passed. Pick a time in the future.';
+    if (dateProblem) {
+      toast.error(dateProblem);
+      document.getElementById('ig-pd-date')?.focus();
+      return;
+    }
+    const eventDate = dateChanged ? newStart.toISOString() : preEvent.eventDate;
     if (eventMeta.discoverEnabled && !eventMeta.city.trim()) {
       toast.error('Add a city to show this page on Discover.');
       document.getElementById('ig-pd-city')?.focus();
@@ -958,7 +983,7 @@ function PreEventDetail() {
     let rsvpClosesAt = null;
     if (eventMeta.closeEarly) {
       const closes = new Date(eventMeta.rsvpClosesAt);
-      const startsMs = new Date(preEvent.eventDate).getTime();
+      const startsMs = new Date(eventDate).getTime();
       const unchanged = preEvent.rsvpClosesAt && new Date(preEvent.rsvpClosesAt).getTime() === closes.getTime();
       let problem = '';
       if (!eventMeta.rsvpClosesAt || Number.isNaN(closes.getTime())) problem = 'Pick when RSVPs should close, or turn off "Close RSVPs at a set time".';
@@ -974,9 +999,9 @@ function PreEventDetail() {
     try {
       setSavingLink(true);
       const response = await updatePreEvent(preEvent.id, {
-        title: preEvent.title,
-        eventDate: preEvent.eventDate,
-        description: preEvent.description,
+        title,
+        eventDate,
+        description: eventMeta.description,
         venueName: eventMeta.venueName,
         city: eventMeta.city,
         discoverEnabled: eventMeta.discoverEnabled,
@@ -1452,6 +1477,27 @@ function PreEventDetail() {
           </section>
 
           <section className="ig-db-card ig-pd-settings" aria-labelledby="ig-pd-settings-title">
+            <span className="ig-db-card-title"><strong id="ig-pd-details-title">Event details</strong><span>What guests see at the top of your RSVP page</span></span>
+            <div className="ig-st-field">
+              <label htmlFor="ig-pd-title">Event name</label>
+              <input id="ig-pd-title" value={eventMeta.title} onChange={(event) => updateMeta('title', event.target.value)} placeholder="Lagos Builders Summit" maxLength={255} />
+            </div>
+            <div className="ig-st-field">
+              <label htmlFor="ig-pd-date">Date and time</label>
+              <input id="ig-pd-date" type="datetime-local" value={eventMeta.eventDate} onChange={(event) => updateMeta('eventDate', event.target.value)} />
+              {dateEdited && (
+                <span className="ig-pd-hint">
+                  Guests see the new time on the RSVP page and their QR pass. They are not emailed about it.
+                  {linkedProgramId ? ' Your linked live event keeps its own date, so update it too if it moved.' : ''}
+                </span>
+              )}
+            </div>
+            <div className="ig-st-field">
+              <label htmlFor="ig-pd-desc">Description</label>
+              <textarea id="ig-pd-desc" className="ig-pd-textarea" value={eventMeta.description} onChange={(event) => updateMeta('description', event.target.value)} placeholder="Tell guests what to expect and who it's for." rows={4} maxLength={5000} />
+            </div>
+
+            <div className="ig-pd-divider" aria-hidden="true" />
             <span className="ig-db-card-title"><strong id="ig-pd-settings-title">Visibility and Live Link</strong><span>Who can find this page, and which event it checks guests into</span></span>
             <Switch id="ig-pd-discover" checked={eventMeta.discoverEnabled} onChange={(v) => updateMeta('discoverEnabled', v)} title="Show on Discover Events" description="List this page publicly on the Discover section." />
             <div className="ig-st-row">
@@ -1489,7 +1535,7 @@ function PreEventDetail() {
               title="Close RSVPs at a set time"
               description={eventMeta.closeEarly
                 ? 'RSVPs stop at the time below.'
-                : `Off: RSVPs close automatically on ${Number.isNaN(autoCloseMs) ? 'the event day' : formatEventWhen(new Date(autoCloseMs))}, 12 hours after the start.`}
+                : `Off: RSVPs close automatically on ${Number.isNaN(draftAutoCloseMs) ? 'the event day' : formatEventWhen(new Date(draftAutoCloseMs))}, 12 hours after the start.`}
             />
             {eventMeta.closeEarly && (
               <div className="ig-st-field">
@@ -1497,7 +1543,7 @@ function PreEventDetail() {
                 <input
                   id="ig-pd-closes"
                   type="datetime-local"
-                  max={Number.isNaN(autoCloseMs) ? undefined : toLocalInput(new Date(autoCloseMs))}
+                  max={Number.isNaN(draftAutoCloseMs) ? undefined : toLocalInput(new Date(draftAutoCloseMs))}
                   value={eventMeta.rsvpClosesAt}
                   onChange={(event) => updateMeta('rsvpClosesAt', event.target.value)}
                 />
