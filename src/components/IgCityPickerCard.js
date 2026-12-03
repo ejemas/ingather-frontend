@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { getCityPicker, saveCityPicker } from '../api/preEventService';
 import { useToast } from './Toast';
 import { getCityMode } from '../utils/cityMode';
+import IgUnsavedNote from './IgUnsavedNote';
 
 const shortDate = (value) => {
   const date = new Date(value);
@@ -121,7 +122,7 @@ function IgCityPickerCard({ preEventId }) {
       </span>
 
       <div className="ig-pd-save ig-pd-cp-save">
-        {dirty && <span className="ig-pd-dirty" role="status"><i aria-hidden="true" />You have unsaved changes</span>}
+        {dirty && <IgUnsavedNote />}
         <button type="button" className="ig-db-btn-primary ig-pd-save-btn" onClick={save} disabled={saving || !dirty}>
           {saving ? <><span className="ig-st-spinner is-inline" aria-hidden="true" />Saving…</> : 'Save City Picker'}
         </button>

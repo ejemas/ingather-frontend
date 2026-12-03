@@ -18,6 +18,7 @@ import IgDashShell, { DashIcon, DashDialog } from '../components/IgDashShell';
 import IgQuestionModal from '../components/IgQuestionModal';
 import IgImportModal from '../components/IgImportModal';
 import IgCityPickerCard from '../components/IgCityPickerCard';
+import IgUnsavedNote from '../components/IgUnsavedNote';
 import { useToast } from '../components/Toast';
 import { useEventTemplate } from '../context/EventTemplateContext';
 import { MAX_CUSTOM_FIELDS, formatCustomAnswer } from '../utils/customFields';
@@ -1579,7 +1580,7 @@ function PreEventDetail() {
             <span className="ig-pd-hint">Shown to guests after they RSVP.</span>
 
             <div className="ig-pd-save">
-              {dirty && <span className="ig-pd-dirty" role="status"><i aria-hidden="true" />You have unsaved changes</span>}
+              {dirty && <IgUnsavedNote />}
               <button type="button" className="ig-db-btn-primary ig-pd-save-btn" onClick={saveSettings} disabled={savingLink}>
                 {savingLink ? <><span className="ig-st-spinner is-inline" aria-hidden="true" />Saving…</> : 'Save Settings'}
               </button>

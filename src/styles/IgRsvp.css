@@ -445,4 +445,5 @@
 
 /* City picker: an HQ page where guests choose their city before RSVPing on that city's page. */
 .ig-rv-citylist { grid-template-columns: minmax(0, 1fr); }
+.ig-wl-form .ig-rv-citylist label { justify-content: flex-start; gap: 12px; padding: 0 16px; text-align: left; }
 .ig-rv-citypick .ig-wl-submit:disabled { cursor: not-allowed; }

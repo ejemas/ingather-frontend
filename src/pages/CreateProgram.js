@@ -4,6 +4,7 @@ import { createProgram, getDashboardBootstrap, getProgramForEdit, updateProgram 
 import IgDashShell, { DashIcon, DashDialog } from '../components/IgDashShell';
 import IgQuestionModal from '../components/IgQuestionModal';
 import IgCheckinPreview from '../components/IgCheckinPreview';
+import IgUnsavedNote from '../components/IgUnsavedNote';
 import { useToast } from '../components/Toast';
 import { useEventTemplate } from '../context/EventTemplateContext';
 import { compressFlyerImage, fileToDataUrl, formatFileSize } from '../utils/flyerCompression';
@@ -1184,7 +1185,7 @@ function CreateProgram() {
 
           {serverError && <div className="ig-cp-alert" role="alert">{Icon.alert}<span>{serverError}</span></div>}
 
-          {isEdit && dirty && <span className="ig-ce-unsaved" role="status"><span aria-hidden="true" />You have unsaved changes</span>}
+          {isEdit && dirty && <IgUnsavedNote className="ig-ce-unsaved" />}
           <div className="ig-cp-actions">
             <button type="button" className="ig-db-btn-ghost" onClick={cancel} disabled={submitting}>Cancel</button>
             <button type="submit" className="ig-db-btn-primary" disabled={submitting || (isEdit && !dirty)}>

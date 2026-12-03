@@ -1597,8 +1597,8 @@ html[data-theme="dark"] .ig-pd-paused { background: #3A332D; }
 .ig-pd-text-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ig-pd-save { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
 .ig-pd-save-btn { width: 100%; min-height: 48px; }
-.ig-pd-dirty { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--db-orange-deep); }
-.ig-pd-dirty i { width: 7px; height: 7px; border-radius: 999px; background: var(--db-orange); }
+.ig-pd-dirty { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: var(--db-peach-2); border: 1px solid var(--db-peach-line); font-size: 12px; font-weight: 600; color: var(--db-orange-deep); }
+.ig-pd-dirty svg, .ig-ce-unsaved svg { flex-shrink: 0; color: var(--db-orange); }
 
 .ig-pd-people { gap: 14px; }
 .ig-pd-people-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
@@ -2177,7 +2177,6 @@ html[data-theme="dark"] .ig-ce-state:not(.is-live) { background: #1A2040; border
 .ig-ce-mode:disabled, .ig-cp-tile:disabled { cursor: not-allowed; }
 .ig-ce .ig-st-field input:disabled, .ig-ce .ig-pd-select:disabled { background: var(--db-soft); color: var(--db-muted); cursor: not-allowed; }
 .ig-ce-unsaved { display: inline-flex; align-items: center; gap: 8px; align-self: flex-end; font-size: 12px; color: var(--db-peach-ink); }
-.ig-ce-unsaved span { width: 7px; height: 7px; border-radius: 999px; background: var(--db-orange); }
 .ig-ce-loading { display: flex; align-items: center; gap: 10px; padding: 48px 0; font-size: 14px; color: var(--db-text-2); }
 .ig-ce-loadfail { max-width: 520px; gap: 8px; }
 .ig-ce-loadfail strong { font-size: 17px; }
