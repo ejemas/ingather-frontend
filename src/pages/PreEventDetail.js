@@ -19,6 +19,8 @@ import IgQuestionModal from '../components/IgQuestionModal';
 import IgImportModal from '../components/IgImportModal';
 import IgCityPickerCard from '../components/IgCityPickerCard';
 import IgUnsavedNote from '../components/IgUnsavedNote';
+import IgExportModal from '../components/IgExportModal';
+import { attendanceName, buildCsv, downloadCsv, downloadPreEventPdf, estimatePages, exportDateTime, guestStatus, safeFileName, SOURCE_NAMES } from '../utils/rsvpExport';
 import { useToast } from '../components/Toast';
 import { useEventTemplate } from '../context/EventTemplateContext';
 import { MAX_CUSTOM_FIELDS, formatCustomAnswer } from '../utils/customFields';
@@ -190,6 +192,7 @@ const Icon = {
   arrowUp: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg>,
   pencil: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" /></svg>,
   upload: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V4" /><path d="m7 9 5-5 5 5" /><path d="M5 14v5h14v-5" /></svg>,
+  download: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v12" /><path d="m7 11 5 5 5-5" /><path d="M5 20h14" /></svg>,
   mail: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 8l9 6 9-6" /></svg>,
   search: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>,
   ticket: <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 9a2 2 0 002-2V6a1 1 0 011-1h12a1 1 0 011 1v1a2 2 0 000 4v1a2 2 0 000 4v1a1 1 0 01-1 1H6a1 1 0 01-1-1v-1a2 2 0 00-2-2" /><path d="M10 5v14" strokeDasharray="2 2" /></svg>
@@ -701,6 +704,9 @@ function PreEventDetail() {
   const [manualRsvpOpen, setManualRsvpOpen] = useState(false);
   const [manualRsvpSubmitting, setManualRsvpSubmitting] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  // Export (PDF report or CSV) of this page's RSVPs.
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [qrEmailQuota, setQrEmailQuota] = useState(DEFAULT_QR_EMAIL_QUOTA);
   const [bulkQrConfirmOpen, setBulkQrConfirmOpen] = useState(false);
@@ -722,6 +728,9 @@ function PreEventDetail() {
   const [bannerUpload, setBannerUpload] = useState({ busy: false, previewUrl: '', label: '' });
   const bannerInputRef = useRef(null);
   const addMenuRef = useRef(null);
+  // Wide screens: the ⋯ menu beside Add Manually (Export data, Upload data).
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const moreMenuRef = useRef(null);
 
   const applyEvent = useCallback((event) => {
     setPreEvent(event);
@@ -794,6 +803,15 @@ function PreEventDetail() {
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [addMenuOpen]);
+
+  useEffect(() => {
+    if (!moreMenuOpen) return undefined;
+    const onDown = (event) => { if (moreMenuRef.current && !moreMenuRef.current.contains(event.target)) setMoreMenuOpen(false); };
+    const onKey = (event) => { if (event.key === 'Escape') setMoreMenuOpen(false); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [moreMenuOpen]);
 
   // Warn before leaving with unsaved settings.
   useEffect(() => {
@@ -1270,6 +1288,58 @@ function PreEventDetail() {
     return rsvp[column] || '-';
   };
 
+  // Export: the same columns as the guest table, as plain text.
+  const exportColumns = () => {
+    const cols = [];
+    if (preEvent.rsvpFields?.fullName || rsvps.some((rsvp) => rsvp.fullName)) cols.push({ header: 'Name', value: (r) => r.fullName });
+    cols.push({ header: 'Email', value: (r) => r.emailAddress });
+    if (preEvent.rsvpFields?.phoneNumber || rsvps.some((rsvp) => rsvp.phoneNumber)) cols.push({ header: 'Phone', value: (r) => r.phoneNumber });
+    if (showTierColumn) cols.push({ header: 'Ticket type', value: (r) => r.ticketTier });
+    extraColumns.forEach((column) => cols.push({
+      header: extraLabel(column),
+      value: (r) => {
+        if (column === 'link') return r.linkUrl;
+        const value = extraValue(r, column);
+        return value === '-' ? '' : String(value ?? '');
+      }
+    }));
+    if (rsvps.some((rsvp) => rsvp.attendanceMode)) cols.push({ header: 'Attendance', value: (r) => attendanceName(r.attendanceMode) });
+    cols.push({ header: 'Joined via', value: (r) => SOURCE_NAMES[r.registrationSource] || 'RSVP page' });
+    cols.push({ header: 'RSVP date', value: (r) => exportDateTime(r.createdAt) });
+    cols.push({ header: 'Status', value: (r) => guestStatus(r) });
+    return cols;
+  };
+  const filterParts = [search.trim() && `search "${search.trim()}"`, tierFilter && (tierFilter === '__none' ? 'no ticket type' : `ticket type ${ticketTiers.find((t) => t.name.toLowerCase() === tierFilter)?.name || tierFilter}`)].filter(Boolean);
+  const hasExportFilter = filterParts.length > 0 && filteredRsvps.length !== rsvps.length;
+  const downloadExport = async (format, scope) => {
+    const list = scope === 'filter' ? filteredRsvps : rsvps;
+    setExporting(true);
+    try {
+      const columns = exportColumns();
+      if (format === 'csv') {
+        downloadCsv(buildCsv(columns, list), `${safeFileName(preEvent.title)}-rsvps.csv`);
+      } else {
+        await downloadPreEventPdf({
+          preEvent: { title: preEvent.title, eventDate: preEvent.eventDate, venue: venueLine, isOpen: Boolean(preEvent.isRsvpActive && !rsvpEnded) },
+          orgName: boot?.church?.churchName || '',
+          rows: rsvps,
+          listRows: list,
+          listNote: scope === 'filter'
+            ? `Filtered by ${filterParts.join(' and ')}: ${formatNumber(list.length)} of ${formatNumber(rsvps.length)} RSVPs`
+            : `All ${formatNumber(rsvps.length)} ${rsvps.length === 1 ? 'RSVP' : 'RSVPs'}`,
+          columns,
+          tierNames: ticketTiers.map((tier) => tier.name)
+        });
+      }
+      toast.success(format === 'csv' ? 'CSV downloaded.' : 'PDF report downloaded.');
+      setExportOpen(false);
+    } catch (error) {
+      toast.error(error?.message ? `Could not export: ${error.message}` : 'Could not export. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const qrButton = (rsvp) => {
     const state = qrState(rsvp);
     const blocked = rsvp.status === 'checked_in'
@@ -1649,14 +1719,25 @@ function PreEventDetail() {
                   <option value="__none">No ticket type</option>
                 </select>
               )}
-              <button type="button" className="ig-st-pill ig-pd-pill ig-pd-wide-only" onClick={() => setImportOpen(true)}>{Icon.upload}Upload Data</button>
               <button type="button" className="ig-db-btn-ink ig-pd-wide-only" onClick={() => setManualRsvpOpen(true)}>{DashIcon.plus}Add Manually</button>
+              <span className="ig-pd-add-menu ig-pd-wide-only" ref={moreMenuRef}>
+                <button type="button" className="ig-db-round-btn is-line ig-pd-more-btn" aria-label="More options" aria-haspopup="menu" aria-expanded={moreMenuOpen} onClick={() => setMoreMenuOpen((v) => !v)}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+                </button>
+                {moreMenuOpen && (
+                  <div className="ig-db-acct-menu ig-pd-menu ig-pd-more-menu" role="menu" aria-label="More options">
+                    <button type="button" role="menuitem" disabled={rsvps.length === 0} title={rsvps.length === 0 ? 'No RSVPs to export yet' : undefined} onClick={() => { setMoreMenuOpen(false); setExportOpen(true); }}>{Icon.download}Export data</button>
+                    <button type="button" role="menuitem" onClick={() => { setMoreMenuOpen(false); setImportOpen(true); }}>{Icon.upload}Upload data</button>
+                  </div>
+                )}
+              </span>
               <span className="ig-pd-add-menu ig-pd-narrow-only" ref={addMenuRef}>
                 <button type="button" className="ig-pd-add-round" aria-label="Add guests" aria-haspopup="menu" aria-expanded={addMenuOpen} onClick={() => setAddMenuOpen((v) => !v)}>{DashIcon.plus}</button>
                 {addMenuOpen && (
                   <div className="ig-db-acct-menu ig-pd-menu" role="menu" aria-label="Add guests">
                     <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); setManualRsvpOpen(true); }}>{DashIcon.plus}Add manually</button>
                     <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); setImportOpen(true); }}>{Icon.upload}Upload a spreadsheet</button>
+                    {rsvps.length > 0 && <button type="button" role="menuitem" onClick={() => { setAddMenuOpen(false); setExportOpen(true); }}>{Icon.download}Export RSVPs</button>}
                   </div>
                 )}
               </span>
@@ -1813,6 +1894,29 @@ function PreEventDetail() {
           onClose={() => { if (!manualRsvpSubmitting) setManualRsvpOpen(false); }}
           onSubmit={addManualRsvp}
           ticketTiers={ticketTiers}
+        />
+      )}
+      {exportOpen && (
+        <IgExportModal
+          title="Export RSVPs"
+          meta={[preEvent.title, `${formatNumber(rsvps.length)} ${rsvps.length === 1 ? 'RSVP' : 'RSVPs'}`].join(' · ')}
+          reportItems={[
+            ['Summary', 'total RSVPs, check-ins, QR passes and RSVPs over time'],
+            ['Breakdowns', 'ticket types, attendance, gender, how guests joined'],
+            ['Guest list', 'every guest and every answer, numbered']
+          ]}
+          csvNote="Every guest with all their answers, ticket type, how they joined, RSVP date and QR status"
+          scopeLegend="Which guests"
+          scopes={[
+            { key: 'all', label: 'All RSVPs', count: rsvps.length },
+            ...(hasExportFilter ? [{ key: 'filter', label: 'Only the current filter', sub: filterParts.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(', '), count: filteredRsvps.length }] : [])
+          ]}
+          fileName={(format) => (format === 'csv' ? `${safeFileName(preEvent.title)}-rsvps.csv` : `${safeFileName(preEvent.title)}-RSVP-report.pdf`)}
+          pages={(scope) => estimatePages(scope === 'filter' ? filteredRsvps.length : rsvps.length)}
+          busy={exporting}
+          disabled={rsvps.length === 0}
+          onClose={() => setExportOpen(false)}
+          onDownload={downloadExport}
         />
       )}
       {importOpen && (

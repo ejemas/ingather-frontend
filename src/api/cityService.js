@@ -54,6 +54,8 @@ const done = (promise) => promise.then((response) => {
 });
 
 export const getCitiesOverview = async () => (await CityAPI.get('/cities')).data;
+// Every city's RSVPs for the HQ export ('upcoming' or 'all' RSVP pages). Read-only.
+export const getCitiesExport = async (range = 'upcoming') => (await CityAPI.get('/cities/export', { params: { range } })).data;
 export const addCity = (data) => done(CityAPI.post('/cities', data));
 export const renameCity = (cityId, cityName) => done(CityAPI.put(`/cities/${cityId}`, { cityName }));
 export const replaceCityLead = (cityId, email) => done(CityAPI.put(`/cities/${cityId}/lead`, { email }));

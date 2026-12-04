@@ -1609,6 +1609,9 @@ html[data-theme="dark"] .ig-pd-paused { background: #3A332D; }
 .ig-pd-add-menu { position: relative; }
 .ig-pd-add-round { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; background: var(--db-ink-btn); color: #FFFFFF; border: 0; border-radius: 999px; }
 .ig-pd-menu { top: 52px; width: 230px; z-index: 9; }
+.ig-pd-more-btn { width: 44px; height: 44px; }
+.ig-pd-more-menu { right: 0; left: auto; width: 210px; }
+.ig-pd-more-menu button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .ig-pd-quota {
   display: flex; flex-direction: column; gap: 12px;
@@ -2667,6 +2670,7 @@ html[data-theme="dark"] .ig-ed-winner-done { background: #142A1E; color: #3CCB7F
 .ig-ed-scopes button.is-on .ig-ed-scope-dot { border-color: var(--db-orange); }
 .ig-ed-scopes button.is-on .ig-ed-scope-dot::after { content: ""; width: 9px; height: 9px; border-radius: 999px; background: var(--db-orange); }
 .ig-ed-export-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: var(--db-soft); font-size: 12px; color: var(--db-text-2); line-height: 1.5; }
+.ig-ed-export-modal .ig-db-dialog-actions button { white-space: nowrap; }
 .ig-ed-export-modal .ig-db-dialog-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 
 @media (max-width: 640px) {
@@ -2807,6 +2811,8 @@ html[data-theme="dark"] .ig-ct-pill.is-expired { background: #3D1B1B; color: #F7
 .ig-ct-origin { flex: 1; min-width: 0; font-size: 11px; color: var(--db-muted); }
 .ig-ct-open { flex-shrink: 0; min-height: 40px; padding: 0 14px; gap: 6px; white-space: nowrap; }
 .ig-ct-card.is-pending { border-style: dashed; border-color: var(--db-peach-line); }
+.ig-ct-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ig-ct-export { display: inline-flex; align-items: center; gap: 8px; }
 .ig-ct-pending-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--db-muted); }
 .ig-ct-member, .ig-ct-invite { display: flex; flex-direction: row; align-items: center; gap: 14px; }
 .ig-ct-member-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -2851,3 +2857,94 @@ html[data-theme="dark"] .ig-ct-pill.is-expired { background: #3D1B1B; color: #F7
   .ig-db-citybar-btn { width: 100%; justify-content: center; }
 }
 .ig-ct-live .ig-db-live-dot { background: var(--db-orange); flex: none; }
+
+/* Export window, "report first" (Dec 2026) */
+.ig-ex-modal { max-width: 580px; gap: 20px; border: 1px solid var(--db-line); }
+.ig-ex-head { display: flex; align-items: flex-start; gap: 14px; }
+.ig-ex-head-icon { flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--db-peach); color: var(--db-orange-deep); display: inline-flex; align-items: center; justify-content: center; }
+.ig-ex-head-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ig-ex-modal .ig-ex-head h2 { font-size: 20px; line-height: 1.25; }
+.ig-ex-head p { margin: 0; font-size: 13px; color: var(--db-muted); overflow-wrap: anywhere; }
+.ig-ex-head .ig-db-round-btn { background: var(--db-card); border: 1px solid var(--db-line); color: var(--db-text); }
+
+.ig-ex-well { display: flex; gap: 18px; align-items: center; padding: 16px; border-radius: 16px; background: var(--db-sunk); }
+.ig-ex-well-text { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.ig-ex-well-text > p { margin: 0; font-size: 13px; font-weight: 600; color: var(--db-ink); }
+.ig-ex-well-text ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 13px; line-height: 1.4; color: var(--db-text); }
+.ig-ex-well-text li { display: flex; gap: 8px; align-items: flex-start; }
+.ig-ex-well-text li svg { flex: none; margin-top: 1px; color: var(--db-orange-deep); }
+.ig-ex-well-text strong { font-weight: 600; color: var(--db-ink); }
+
+/* The little report page stays white in both themes: it is a picture of paper. */
+.ig-ex-thumb { flex: none; width: 112px; height: 150px; box-sizing: border-box; padding: 8px 7px; border-radius: 8px; background: #FFFFFF; box-shadow: 0 10px 24px -14px rgba(17, 17, 17, 0.45); display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.ig-ex-thumb span { display: block; }
+.ig-ex-thumb-head { display: flex; align-items: center; justify-content: space-between; }
+.ig-ex-thumb-head .is-logo { width: 30px; height: 6px; border-radius: 2px; background: #E8590C; }
+.ig-ex-thumb-head .is-tag { width: 22px; height: 6px; border-radius: 999px; background: #FFF1E7; border: 1px solid #FAD4BB; }
+.ig-ex-thumb-title { width: 70px; height: 6px; border-radius: 2px; background: #111111; }
+.ig-ex-thumb-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.ig-ex-thumb-stats span { height: 14px; border-radius: 3px; border: 1px solid #ECECEA; box-sizing: border-box; }
+.ig-ex-thumb-stats .is-dark { background: #111111; border-color: #111111; }
+.ig-ex-thumb-chart { height: 34px; box-sizing: border-box; border: 1px solid #ECECEA; border-radius: 4px; padding: 4px 5px; display: flex; align-items: flex-end; gap: 3px; }
+.ig-ex-thumb-chart span { flex: 1; border-radius: 1px; background: #F6C7A6; }
+.ig-ex-thumb-chart .is-peak { background: #E8590C; }
+.ig-ex-thumb-blocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+.ig-ex-thumb-blocks span { height: 20px; border: 1px solid #ECECEA; border-radius: 3px; box-sizing: border-box; }
+.ig-ex-thumb-lines { display: flex; flex-direction: column; gap: 2px; }
+.ig-ex-thumb-lines span { height: 3px; border-radius: 2px; background: #ECECEA; }
+.ig-ex-thumb-lines span:last-child { width: 80%; }
+.ig-ex-thumb.is-csv { padding: 7px; }
+.ig-ex-thumb-sheet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border: 1px solid #E2E5EB; }
+.ig-ex-thumb-sheet span { height: 16px; border-right: 1px solid #E2E5EB; border-bottom: 1px solid #E2E5EB; box-sizing: border-box; }
+.ig-ex-thumb-sheet span:nth-child(3n) { border-right: 0; }
+.ig-ex-thumb-sheet .is-head { background: #070B1A; }
+
+.ig-ex-fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.ig-ex-fieldset legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--db-ink); }
+.ig-ex-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 999px; background: var(--db-sunk); }
+.ig-ex-switch button { min-height: 44px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent; color: var(--db-text); font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; cursor: pointer; }
+.ig-ex-switch button:hover:not(.is-on):not(:disabled) { color: var(--db-ink); }
+.ig-ex-switch button.is-on { background: #111111; color: #FFFFFF; }
+html[data-theme="dark"] .ig-ex-switch button.is-on { background: var(--db-ink); color: #111111; }
+.ig-ex-switch svg { flex: none; }
+
+.ig-ex-scopes { display: flex; flex-direction: column; gap: 8px; }
+.ig-ex-scopes button { min-height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 16px; border: 1px solid var(--db-field); background: var(--db-card); color: var(--db-ink); text-align: left; cursor: pointer; }
+.ig-ex-scopes button.is-on { border: 1.5px solid var(--db-orange); background: var(--db-peach-2); padding: 7.5px 15.5px; }
+.ig-ex-radio { flex: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 999px; border: 1.5px solid var(--db-ghost); display: inline-flex; align-items: center; justify-content: center; }
+.ig-ex-scopes button.is-on .ig-ex-radio { border-color: var(--db-orange-deep); }
+.ig-ex-scopes button.is-on .ig-ex-radio::after { content: ""; width: 9px; height: 9px; border-radius: 999px; background: var(--db-orange-deep); }
+.ig-ex-scope-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ig-ex-scope-text > span:first-child { font-size: 14px; font-weight: 600; color: var(--db-ink); }
+.ig-ex-scope-text > span + span { font-size: 12px; color: var(--db-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ig-ex-scopes em { flex: none; font-style: normal; font-size: 13px; font-weight: 600; color: var(--db-text); background: var(--db-sunk); border: 1px solid transparent; border-radius: 999px; padding: 3px 10px; }
+.ig-ex-scopes button.is-on em { color: var(--db-orange-deep); background: var(--db-peach); border-color: var(--db-peach-line); }
+
+.ig-ex-foot { display: flex; align-items: center; gap: 12px; padding-top: 16px; border-top: 1px solid var(--db-line-2); flex-wrap: wrap; }
+.ig-ex-file { flex: 1 1 200px; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.ig-ex-file-chip { flex: none; width: 34px; height: 40px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: #FFFFFF; background: #C84B07; }
+.ig-ex-file-chip.is-csv { background: #1F8A4C; }
+.ig-ex-file-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ig-ex-file-text > span:first-child { font-size: 13px; font-weight: 600; color: var(--db-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ig-ex-file-text > span + span { font-size: 12px; color: var(--db-muted); }
+.ig-ex-actions { display: flex; gap: 8px; }
+.ig-ex-actions button { min-height: 44px; padding: 0 20px; border-radius: 999px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.ig-ex-download { border: 0; background: #C84B07; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 22px; cursor: pointer; }
+.ig-ex-download:hover:not(:disabled) { background: #B54306; }
+.ig-ex-download:active:not(:disabled) { transform: scale(0.98); }
+.ig-ex-download:disabled { opacity: 0.55; cursor: default; }
+
+@media (max-width: 560px) {
+  .ig-ex-modal { padding: 20px; gap: 18px; }
+  .ig-ex-well { padding: 14px; gap: 14px; }
+  .ig-ex-thumb { width: 84px; height: 112px; padding: 6px 5px; gap: 4px; }
+  .ig-ex-thumb-chart { height: 24px; }
+  .ig-ex-thumb-blocks span { height: 14px; }
+  .ig-ex-thumb-sheet span { height: 12px; }
+  .ig-ex-switch button { font-size: 13px; gap: 6px; padding: 0 6px; }
+  .ig-ex-actions { width: 100%; }
+  .ig-ex-actions button { flex: 1; padding: 0 12px; }
+}
+@media (max-width: 380px) {
+  .ig-ex-thumb { display: none; }
+}

@@ -5,6 +5,8 @@ import IgDashShell, { DashIcon, DashDialog, InfoTip as InfoButton } from '../com
 import { useToast } from '../components/Toast';
 import { useEventTemplate } from '../context/EventTemplateContext';
 import { formatCustomAnswer } from '../utils/customFields';
+import IgExportModal from '../components/IgExportModal';
+import { downloadLiveEventPdf, estimatePages } from '../utils/rsvpExport';
 import { formatNumber, formatTime, formatTimeRange, fullDate, initialsOf, localToday, parseDateOnly, weekdayShortDate } from '../utils/dashboardFormat';
 
 const QRCodeCanvas = React.lazy(() => (
@@ -96,11 +98,6 @@ const registrationTypeOf = (attendee) => (
     || (attendee.proxyHostFingerprint ? 'proxy' : attendee.deviceFingerprint?.startsWith?.('manual-') ? 'manual' : 'walk_in')
 );
 const getAttendeeSourceLabel = (attendee) => SOURCE_LABEL[registrationTypeOf(attendee)] || 'Walk-In';
-const formatAttendanceMode = (mode) => {
-  if (mode === 'virtual') return 'Virtual';
-  if (mode === 'physical') return 'Physical';
-  return '-';
-};
 
 const percentOf = (part, whole) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '0%');
 const plural = (n, one, many) => `${formatNumber(n)} ${n === 1 ? one : many}`;
@@ -444,6 +441,13 @@ const fullDateTime = (value) => {
   return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true });
 };
 
+// "1 Dec, 6:45 PM" for the report's list, where the event's date is already in the page heading.
+const shortCheckinTime = (value) => {
+  const d = new Date(value);
+  if (!value || Number.isNaN(d.getTime())) return '';
+  return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\b(am|pm)\b/i, (m) => m.toUpperCase());
+};
+
 /* ---------------- Guest details panel ---------------- */
 
 function GuestPanel({ attendee, program, onClose, onMarkGifted }) {
@@ -749,79 +753,6 @@ const downloadText = (text, fileName, type) => {
   document.body.removeChild(link);
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
-
-function ExportModal({ program, template, allCount, filteredCount, filterLabel, busy, onClose, onDownload }) {
-  const [format, setFormat] = useState('csv');
-  const [scope, setScope] = useState('all');
-  useEffect(() => {
-    const onKey = (event) => { if (event.key === 'Escape' && !busy) onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose, busy]);
-  const guests = template.attendee.plural.toLowerCase();
-  const hasFilter = filteredCount !== allCount;
-  const includes = [
-    ...askedFields(program).map((field) => fieldLabel(program, field).toLowerCase()),
-    ...((program.customFormSchema || []).length ? ['your own questions'] : []),
-    'check-in source',
-    ...(program.giftingEnabled ? ['gift status'] : []),
-    'check-in time'
-  ];
-  const includesText = includes.length > 1 ? `${includes.slice(0, -1).join(', ')} and ${includes[includes.length - 1]}` : includes[0];
-
-  return (
-    <div className="ig-db-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
-      <div className="ig-db-dialog ig-pd-modal ig-ed-export-modal" role="dialog" aria-modal="true" aria-labelledby="ig-ed-export-title">
-        <div className="ig-pd-modal-head">
-          <span>
-            <h2 id="ig-ed-export-title">Export {template.attendee.singular.toLowerCase()} data</h2>
-            <p>{program.title}, saved to your device.</p>
-          </span>
-          <button type="button" className="ig-db-round-btn is-sm" aria-label="Close" onClick={onClose} disabled={busy}>{DashIcon.close}</button>
-        </div>
-
-        <fieldset className="ig-pd-fieldset">
-          <legend>Format</legend>
-          <div className="ig-ed-formats" role="radiogroup" aria-label="Format">
-            {[['csv', 'CSV', 'CSV file', 'Opens in Excel, Sheets or Numbers'], ['pdf', 'PDF', 'PDF report', 'Charts and totals to share']].map(([key, chip, name, note]) => (
-              <button key={key} type="button" role="radio" aria-checked={format === key} className={format === key ? 'is-on' : ''} onClick={() => setFormat(key)} disabled={busy}>
-                <span className={`ig-ed-format-chip is-${key}`} aria-hidden="true">{chip}</span>
-                <span><strong>{name}</strong><span>{note}</span></span>
-              </button>
-            ))}
-          </div>
-        </fieldset>
-
-        {format === 'csv' ? (
-          <>
-            <fieldset className="ig-pd-fieldset">
-              <legend>{template.attendee.plural}</legend>
-              <div className="ig-ed-scopes" role="radiogroup" aria-label={template.attendee.plural}>
-                {[['all', `All ${guests}`, allCount], ...(hasFilter ? [['filter', `Current filter: ${filterLabel}`, filteredCount]] : [])].map(([key, label, count]) => (
-                  <button key={key} type="button" role="radio" aria-checked={scope === key} className={scope === key ? 'is-on' : ''} onClick={() => setScope(key)} disabled={busy}>
-                    <span className="ig-ed-scope-dot" aria-hidden="true" />
-                    <span>{label}</span>
-                    <em>{formatNumber(count)}</em>
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-            <p className="ig-ed-export-note">Includes {includesText}.</p>
-          </>
-        ) : (
-          <p className="ig-ed-export-note">A report of the whole {template.event.singular.toLowerCase()}: attendance, the busiest times, first-timers, sponsors and the {guests} list.</p>
-        )}
-
-        <div className="ig-db-dialog-actions">
-          <button type="button" className="ig-db-btn-ghost" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="button" className="ig-db-btn-ink" onClick={() => onDownload(format, scope)} disabled={busy || (format === 'csv' && allCount === 0)}>
-            {Icon.download}{busy ? 'Preparing…' : format === 'csv' ? 'Download CSV' : 'Download PDF'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 function ProgramDetail() {
   const { id } = useParams();
@@ -1529,302 +1460,6 @@ function ProgramDetail() {
     setShowFingerprintWarning(true);
   };
 
-  const handleExportPDF = async () => {
-    try {
-      const { jsPDF } = await import('jspdf');
-      const autoTableModule = await import('jspdf-autotable');
-      const { getCurrentChurch } = await import('../api/authService');
-      const autoTable = autoTableModule.default || autoTableModule.autoTable;
-
-      if (typeof autoTable !== 'function') {
-        throw new Error('PDF table renderer is unavailable');
-      }
-
-      const church = await getCurrentChurch();
-      const latestSponsorAnalytics = await getSponsorAnalytics(id).catch(() => sponsorAnalytics);
-      const doc = new jsPDF('p', 'mm', 'a4');
-
-      const orange = [232, 89, 12];
-      const orangeSoft = [255, 244, 237];
-      const dark = [7, 11, 26];
-      const muted = [106, 113, 128];
-      const border = [226, 229, 235];
-      const generatedAt = new Date();
-      const reportStats = program.trackingMode === 'count-only' ? countOnlyStats : collectDataStats;
-      const dataFields = program.dataFields || {};
-      const hasProxyGuests = attendees.some(attendee => Boolean(attendee.proxyHostFingerprint));
-      const hasAttendanceModeData = attendees.some(attendee => Boolean(attendee.attendanceMode));
-      const virtualCheckins = attendees.filter(attendee => attendee.attendanceMode === 'virtual').length;
-      const winnersSelected = attendees.filter(attendee => attendee.isWinner).length;
-      const sponsorCount = latestSponsorAnalytics?.sponsorCount || 0;
-      const totalSponsorClicks = latestSponsorAnalytics?.totalClicks || 0;
-      const topSponsor = latestSponsorAnalytics?.topSponsor;
-      const hasSharedDeviceMetric = program.trackingMode === 'collect-data' && (program.strictDeviceFingerprinting === false || sharedDeviceCheckins > 0);
-
-      const safeText = (value, fallback = '-') => {
-        if (value === null || value === undefined || value === '') return fallback;
-        return String(value);
-      };
-
-      const formatReportDate = (dateString) => {
-        if (!dateString) return '-';
-        const date = new Date(dateString);
-        if (Number.isNaN(date.getTime())) return safeText(dateString);
-        return date.toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
-      };
-
-      const formatReportDateTime = (dateString) => {
-        if (!dateString) return '-';
-        const date = new Date(dateString);
-        if (Number.isNaN(date.getTime())) return safeText(dateString);
-        return date.toLocaleString();
-      };
-
-      const sanitizeFileName = (value) => safeText(value, 'Ingather')
-        .replace(/[\\/:*?"<>|]+/g, '')
-        .replace(/\s+/g, '-')
-        .replace(/-+/g, '-')
-        .slice(0, 80);
-
-      const pageWidth = () => doc.internal.pageSize.getWidth();
-      const pageHeight = () => doc.internal.pageSize.getHeight();
-
-      const setFont = (style = 'normal', size = 10, color = dark) => {
-        doc.setFont('helvetica', style);
-        doc.setFontSize(size);
-        doc.setTextColor(...color);
-      };
-
-      const drawMetricCard = (x, y, width, height, label, value, helper, accent = orange) => {
-        doc.setFillColor(255, 255, 255);
-        doc.setDrawColor(...border);
-        doc.setLineWidth(0.35);
-        doc.roundedRect(x, y, width, height, 3, 3, 'FD');
-        doc.setFillColor(...accent);
-        doc.roundedRect(x + 4, y + 5, 3, height - 10, 1.5, 1.5, 'F');
-        setFont('bold', 7.5, muted);
-        doc.text(label.toUpperCase(), x + 10, y + 9);
-        setFont('bold', 17, dark);
-        doc.text(safeText(value), x + 10, y + 18);
-        if (helper) {
-          setFont('normal', 7.5, muted);
-          doc.text(safeText(helper), x + 10, y + 25, { maxWidth: width - 14 });
-        }
-      };
-
-      const drawSectionTitle = (title, subtitle, y) => {
-        setFont('bold', 13, dark);
-        doc.text(title, 14, y);
-        if (subtitle) {
-          setFont('normal', 8.5, muted);
-          doc.text(subtitle, 14, y + 5);
-        }
-      };
-
-      const metricCards = [
-        { label: 'Total Attendance', value: totalScans.toLocaleString(), helper: program.isActive ? 'Live scans recorded' : 'Total scans recorded' }
-      ];
-
-      if (program.trackingMode === 'collect-data') {
-        metricCards.push({ label: 'Forms Submitted', value: formsSubmitted.toLocaleString(), helper: `${template.attendee.plural} with form data` });
-      }
-      if (program.trackingMode === 'collect-data' && dataFields.firstTimer) {
-        metricCards.push({ label: 'First Timers', value: reportStats.firstTimerCount.toLocaleString(), helper: 'New attendees identified', accent: [124, 58, 237] });
-      }
-      if (program.trackingMode === 'collect-data' && dataFields.sex) {
-        metricCards.push({ label: 'Male Attendance', value: reportStats.maleCount.toLocaleString(), helper: 'Gender breakdown', accent: [37, 99, 235] });
-        metricCards.push({ label: 'Female Attendance', value: reportStats.femaleCount.toLocaleString(), helper: 'Gender breakdown', accent: [219, 39, 119] });
-      }
-      if (program.giftingEnabled) {
-        metricCards.push({ label: 'Winners Selected', value: `${winnersSelected}/${attendees.length}`, helper: 'Gifting allocation', accent: [245, 158, 11] });
-        metricCards.push({ label: 'Winners Gifted', value: `${winnersGifted}/${winnersSelected || 0}`, helper: 'Gifts marked complete', accent: [22, 163, 74] });
-      }
-      if (sponsorCount > 0) {
-        metricCards.push({ label: 'Sponsor Clicks', value: totalSponsorClicks.toLocaleString(), helper: topSponsor ? `Top: ${topSponsor.sponsorName}` : 'Tracked sponsor ROI', accent: orange });
-      }
-      if (hasSharedDeviceMetric) {
-        metricCards.push({ label: 'Shared Devices', value: sharedDeviceCheckins.toLocaleString(), helper: 'Duplicate-device check-ins', accent: [14, 165, 233] });
-      }
-      if (hasAttendanceModeData && virtualCheckins > 0) {
-        metricCards.push({ label: 'Virtual Check-ins', value: virtualCheckins.toLocaleString(), helper: 'Attendees checked in virtually', accent: [99, 102, 241] });
-      }
-
-      doc.setFillColor(...dark);
-      doc.rect(0, 0, pageWidth(), 58, 'F');
-      doc.setFillColor(...orange);
-      doc.rect(0, 0, pageWidth(), 5, 'F');
-      setFont('bold', 9, orange);
-      doc.text('INGATHER EVENT INTELLIGENCE', 14, 17);
-      setFont('bold', 24, [255, 255, 255]);
-      doc.text('Post-Event Intelligence Report', 14, 29);
-      setFont('normal', 9, [209, 213, 219]);
-      doc.text(`Generated ${generatedAt.toLocaleString()}`, 14, 38);
-      setFont('bold', 15, [255, 255, 255]);
-      doc.text(safeText(program.title, template.event.singular), pageWidth() - 14, 24, { align: 'right', maxWidth: 72 });
-      setFont('normal', 8.5, [209, 213, 219]);
-      doc.text(`${formatReportDate(program.date)} | ${safeText(program.startTime)} - ${safeText(program.endTime)}`, pageWidth() - 14, 36, { align: 'right' });
-
-      let yPos = 68;
-      doc.setFillColor(249, 250, 251);
-      doc.setDrawColor(...border);
-      doc.roundedRect(14, yPos, pageWidth() - 28, 34, 4, 4, 'FD');
-      setFont('bold', 8, orange);
-      doc.text('WORKSPACE', 20, yPos + 9);
-      setFont('bold', 12, dark);
-      doc.text(safeText(church.churchName, churchData.name || template.organization.nameLabel), 20, yPos + 17, { maxWidth: 72 });
-      setFont('normal', 8, muted);
-      doc.text(`${template.organization.branchLabel}: ${safeText(church.branchName, churchData.branch)}`, 20, yPos + 24, { maxWidth: 76 });
-      doc.text(`Email: ${safeText(church.email, churchData.email)}`, 108, yPos + 12, { maxWidth: 82 });
-      doc.text(`Location: ${safeText(church.location)}`, 108, yPos + 20, { maxWidth: 82 });
-      doc.text(`${template.event.titleLabel}: ${safeText(program.title)}`, 108, yPos + 28, { maxWidth: 82 });
-
-      yPos += 48;
-      drawSectionTitle('Executive Summary', 'Feature-aware metrics from this event.', yPos);
-      yPos += 11;
-
-      const cardGap = 5;
-      const cardWidth = (pageWidth() - 28 - (cardGap * 2)) / 3;
-      const cardHeight = 31;
-      metricCards.forEach((card, index) => {
-        const column = index % 3;
-        const row = Math.floor(index / 3);
-        drawMetricCard(
-          14 + column * (cardWidth + cardGap),
-          yPos + row * (cardHeight + 6),
-          cardWidth,
-          cardHeight,
-          card.label,
-          card.value,
-          card.helper,
-          card.accent || orange
-        );
-      });
-      yPos += Math.ceil(metricCards.length / 3) * (cardHeight + 6) + 6;
-
-      if (sponsorCount > 0) {
-        drawSectionTitle('Sponsor ROI Snapshot', `Your sponsor links were clicked ${totalSponsorClicks.toLocaleString()} times.`, yPos);
-        yPos += 10;
-        doc.setFillColor(...orangeSoft);
-        doc.setDrawColor(255, 210, 185);
-        doc.roundedRect(14, yPos, pageWidth() - 28, 25, 4, 4, 'FD');
-        setFont('bold', 10, dark);
-        doc.text(topSponsor?.sponsorName ? `Top sponsor: ${topSponsor.sponsorName}` : 'Sponsor engagement tracked', 20, yPos + 10, { maxWidth: 92 });
-        setFont('normal', 8.5, muted);
-        doc.text(`${sponsorCount} active sponsor${sponsorCount === 1 ? '' : 's'} | ${safeText(latestSponsorAnalytics?.todayClicks || 0)} clicks today`, 20, yPos + 18);
-        setFont('bold', 18, orange);
-        doc.text(totalSponsorClicks.toLocaleString(), pageWidth() - 20, yPos + 14, { align: 'right' });
-        setFont('normal', 8, muted);
-        doc.text('total clicks', pageWidth() - 20, yPos + 21, { align: 'right' });
-      }
-
-      doc.addPage('a4', 'landscape');
-      const tablePageWidth = pageWidth();
-      let tableY = 18;
-      setFont('bold', 16, dark);
-      doc.text(`${template.attendee.singular} Data`, 14, tableY);
-      setFont('normal', 8.5, muted);
-      doc.text('Raw attendee records with dynamic columns based on enabled collection fields.', 14, tableY + 6);
-      tableY += 14;
-
-      const tableColumns = [];
-      if (dataFields.fullName) tableColumns.push({ header: 'Name', value: attendee => safeText(attendee.fullName) });
-      if (dataFields.emailAddress) tableColumns.push({ header: 'Email', value: attendee => safeText(attendee.emailAddress) });
-      if (dataFields.school) tableColumns.push({ header: 'School', value: attendee => safeText(attendee.school) });
-      if (dataFields.link) tableColumns.push({ header: 'Link', value: attendee => safeText(attendee.linkUrl) });
-      if (dataFields.textarea) tableColumns.push({ header: program.dataFieldConfig?.textareaLabel || 'Additional Response', value: attendee => safeText(attendee.textareaResponse) });
-      if (dataFields.phoneNumber) tableColumns.push({ header: 'Phone', value: attendee => safeText(attendee.phoneNumber) });
-      if (dataFields.address) tableColumns.push({ header: 'Address', value: attendee => safeText(attendee.address) });
-      if (dataFields.department) tableColumns.push({ header: 'Department', value: attendee => safeText(attendee.department) });
-      if (dataFields.fellowship) tableColumns.push({ header: 'Group', value: attendee => safeText(attendee.fellowship) });
-      if (dataFields.age) tableColumns.push({ header: 'Age', value: attendee => attendee.age ? `${attendee.age} Years` : '-' });
-      if (dataFields.sex) tableColumns.push({ header: 'Gender', value: attendee => safeText(attendee.sex) });
-      if (dataFields.firstTimer) tableColumns.push({ header: 'First Timer', value: attendee => attendee.firstTimer ? 'Yes' : 'No' });
-      (program.customFormSchema || []).forEach(field => {
-        tableColumns.push({
-          header: field.label,
-          value: attendee => safeText(formatCustomAnswer(attendee.customResponses?.[field.id]))
-        });
-      });
-      if (program.giftingEnabled) {
-        tableColumns.push({ header: 'Winner', value: attendee => attendee.isWinner ? 'Selected' : '-' });
-        tableColumns.push({ header: 'Gifted', value: attendee => attendee.isWinner ? (attendee.isGifted ? 'Gifted' : 'Pending') : '-' });
-      }
-      if (hasProxyGuests) {
-        tableColumns.push({ header: 'Entry Type', value: attendee => attendee.proxyHostFingerprint ? 'Proxy Guest' : 'Direct' });
-      }
-      if (hasAttendanceModeData) {
-        tableColumns.push({ header: 'Attendance Mode', value: attendee => formatAttendanceMode(attendee.attendanceMode) });
-      }
-      tableColumns.push({ header: 'Registration Type', value: attendee => getAttendeeSourceLabel(attendee) });
-      tableColumns.push({ header: 'Checked In At', value: attendee => formatReportDateTime(attendee.checkedInAt || attendee.scanTime) });
-
-      const tableBody = attendees.length > 0
-        ? attendees.map(attendee => tableColumns.map(column => column.value(attendee)))
-        : [[`No ${template.attendee.plural.toLowerCase()} recorded yet.`].concat(Array(Math.max(tableColumns.length - 1, 0)).fill(''))];
-
-      autoTable(doc, {
-        startY: tableY,
-        head: [tableColumns.map(column => column.header)],
-        body: tableBody,
-        margin: { left: 14, right: 14, bottom: 18 },
-        theme: 'grid',
-        tableWidth: tablePageWidth - 28,
-        styles: {
-          font: 'helvetica',
-          fontSize: tableColumns.length > 9 ? 6.4 : 7.2,
-          cellPadding: 2.2,
-          overflow: 'linebreak',
-          valign: 'middle',
-          lineColor: border,
-          lineWidth: 0.15,
-          textColor: dark
-        },
-        headStyles: {
-          fillColor: dark,
-          textColor: [255, 255, 255],
-          fontStyle: 'bold',
-          halign: 'left'
-        },
-        alternateRowStyles: {
-          fillColor: [248, 250, 252]
-        },
-        bodyStyles: {
-          fillColor: [255, 255, 255]
-        },
-        didParseCell: (data) => {
-          if (data.section !== 'body') return;
-          const raw = String(data.cell.raw || '');
-          if (['Yes', 'Selected', 'Gifted'].includes(raw)) {
-            data.cell.styles.textColor = [21, 128, 61];
-            data.cell.styles.fontStyle = 'bold';
-          } else if (raw === 'Pending') {
-            data.cell.styles.textColor = orange;
-            data.cell.styles.fontStyle = 'bold';
-          } else if (raw === 'Proxy Guest') {
-            data.cell.styles.textColor = [14, 116, 144];
-            data.cell.styles.fontStyle = 'bold';
-          }
-        }
-      });
-
-      const totalPages = doc.internal.getNumberOfPages();
-      for (let pageNumber = 1; pageNumber <= totalPages; pageNumber += 1) {
-        doc.setPage(pageNumber);
-        const footerY = pageHeight() - 9;
-        doc.setDrawColor(...border);
-        doc.line(14, footerY - 6, pageWidth() - 14, footerY - 6);
-        setFont('normal', 7.5, muted);
-        doc.text('Ingather Post-Event Intelligence Report', 14, footerY);
-        doc.text(`Generated ${generatedAt.toLocaleString()}`, pageWidth() / 2, footerY, { align: 'center' });
-        doc.text(`Page ${pageNumber} of ${totalPages}`, pageWidth() - 14, footerY, { align: 'right' });
-      }
-
-      const fileName = `${sanitizeFileName(church.churchName || churchData.name)}-${sanitizeFileName(program.title)}-Intelligence-Report.pdf`;
-      doc.save(fileName);
-      toast.success('Post-event intelligence report exported successfully!');
-    } catch (error) { toast.error('Failed to export PDF: ' + error.message); }
-  };
-
   const shellProps = {
     active: 'events',
     crumb: program?.title || template.event.singular,
@@ -1899,11 +1534,98 @@ function ProgramDetail() {
 
   const openGuest = guestId !== null ? attendees.find((a) => a.id === guestId) || null : null;
   const closeGuest = () => setGuestId(null);
+  const reportColumns = (list) => {
+    const cols = [];
+    const fields = askedFields(program);
+    if (fields.includes('fullName')) cols.push({ header: 'Name', value: (a) => a.fullName });
+    fields.filter((field) => field !== 'fullName').forEach((field) => {
+      if (field === 'emailAddress') cols.push({ header: 'Email', value: (a) => a.emailAddress });
+      else if (field === 'phoneNumber') cols.push({ header: 'Phone', value: (a) => a.phoneNumber });
+      else if (field === 'age') cols.push({ header: 'Age', value: (a) => (a.age ? String(a.age) : '') });
+      else cols.push({ header: fieldLabel(program, field), value: (a) => fieldValue(a, field) });
+    });
+    (program.customFormSchema || []).forEach((field) => cols.push({
+      header: field.label,
+      value: (a) => {
+        const answer = formatCustomAnswer(a.customResponses?.[field.id]);
+        return answer === '-' ? '' : answer;
+      }
+    }));
+    if (program.giftingEnabled) {
+      cols.push({ header: 'Gift', value: (a) => (a.isWinner ? (a.isGifted ? 'Gifted' : 'Pending') : '') });
+    }
+    if (list.some((a) => a.attendanceMode)) cols.push({ header: 'Attendance', value: (a) => (a.attendanceMode === 'virtual' ? 'Online' : 'In person') });
+    cols.push({ header: 'Registration', value: getAttendeeSourceLabel });
+    cols.push({ header: 'Checked in at', value: (a) => shortCheckinTime(a.checkedInAt || a.scanTime) });
+    return cols;
+  };
+  const exportFilterLabel = [
+    attendeeFilter !== 'all' ? SOURCE_LABEL[attendeeFilter] : '',
+    attendanceModeFilter !== 'all' ? (attendanceModeFilter === 'virtual' ? 'Online' : 'In person') : '',
+    searchQuery.trim() ? `Search "${searchQuery.trim()}"` : ''
+  ].filter(Boolean).join(', ');
+  const hasExportFilter = Boolean(exportFilterLabel) && filteredAttendees.length !== attendees.length;
+  // The event report PDF. scope 'filter' lists only the filtered guests; the summary is always the whole event.
+  const downloadLiveReport = async (scope = 'all') => {
+    const checkinMs = (a) => new Date(a.checkedInAt || a.scanTime || 0).getTime() || 0;
+    const list = [...(scope === 'filter' ? filteredAttendees : attendees)].sort((a, b) => checkinMs(b) - checkinMs(a));
+    const [church, latestSponsors] = await Promise.all([
+      import('../api/authService').then((mod) => mod.getCurrentChurch()).catch(() => null),
+      getSponsorAnalytics(id).catch(() => sponsorAnalytics)
+    ]);
+    const words = { singular: template.attendee.singular, plural: template.attendee.plural };
+    await downloadLiveEventPdf({
+      event: { title: program.title, date: program.date, startTime: program.startTime, endTime: program.endTime, phase },
+      orgName: church?.churchName || churchData.name || '',
+      stats: {
+        total: totalScans,
+        formsSubmitted,
+        firstTimers: stats.firstTimerCount || 0,
+        male: stats.maleCount || 0,
+        female: stats.femaleCount || 0,
+        collect: isCollect,
+        hasFirstTimerField: Boolean(program.dataFields?.firstTimer)
+      },
+      slots: attendanceData,
+      attendees,
+      listRows: list,
+      listNote: scope === 'filter'
+        ? `Filtered by ${exportFilterLabel}: ${formatNumber(list.length)} of ${formatNumber(attendees.length)} check-ins`
+        : `All ${formatNumber(attendees.length)} ${attendees.length === 1 ? 'check-in' : 'check-ins'}, newest first`,
+      columns: reportColumns(list),
+      sponsors: {
+        count: latestSponsors?.sponsorCount || 0,
+        clicks: latestSponsors?.totalClicks || 0,
+        top: latestSponsors?.topSponsor ? { name: latestSponsors.topSponsor.sponsorName, clicks: latestSponsors.topSponsor.clickCount || 0 } : null
+      },
+      sourceOf: getAttendeeSourceLabel,
+      words
+    });
+  };
+  const exportReportNow = async () => {
+    if (exportBusy) return;
+    setExportBusy(true);
+    try {
+      await downloadLiveReport('all');
+      toast.success('Event report downloaded.');
+    } catch (error) {
+      toast.error(error?.message ? `Could not export: ${error.message}` : 'Could not export. Please try again.');
+    } finally {
+      setExportBusy(false);
+    }
+  };
   const downloadExport = async (format, scope) => {
     if (format === 'pdf') {
       setExportBusy(true);
-      try { await handleExportPDF(); } finally { setExportBusy(false); }
-      setExportOpen(false);
+      try {
+        await downloadLiveReport(scope);
+        toast.success('Event report downloaded.');
+        setExportOpen(false);
+      } catch (error) {
+        toast.error(error?.message ? `Could not export: ${error.message}` : 'Could not export. Please try again.');
+      } finally {
+        setExportBusy(false);
+      }
       return;
     }
     const list = scope === 'filter' ? filteredAttendees : attendees;
@@ -2090,7 +1812,7 @@ function ProgramDetail() {
           </div>
           <div className="ig-ed-head-actions">
             {live && !compact && <button type="button" className="ig-ed-end" onClick={() => setDialog('end')}>End {eventWord}</button>}
-            {ended && <button type="button" className="ig-db-btn-primary ig-ed-report" onClick={handleExportPDF}>{Icon.upload}Export Report (PDF)</button>}
+            {ended && <button type="button" className="ig-db-btn-primary ig-ed-report" onClick={exportReportNow} disabled={exportBusy}>{Icon.upload}{exportBusy ? 'Preparing…' : 'Export Report (PDF)'}</button>}
             {!compact && menu}
           </div>
         </div>
@@ -2309,17 +2031,24 @@ function ProgramDetail() {
       )}
 
       {exportOpen && (
-        <ExportModal
-          program={program}
-          template={template}
-          allCount={attendees.length}
-          filteredCount={filteredAttendees.length}
-          filterLabel={[
-            attendeeFilter !== 'all' ? SOURCE_LABEL[attendeeFilter] : '',
-            attendanceModeFilter !== 'all' ? (attendanceModeFilter === 'virtual' ? 'Online' : 'In person') : '',
-            searchQuery.trim() ? `"${searchQuery.trim()}"` : ''
-          ].filter(Boolean).join(', ') || 'All'}
+        <IgExportModal
+          title={`Export ${template.attendee.singular.toLowerCase()} data`}
+          meta={[program.title, plural(totalScans, 'check-in', 'check-ins')].join(' · ')}
+          reportItems={[
+            ['Summary', `total attendance, ${isCollect ? 'forms, first-timers' : 'first-timers'} and check-ins every 30 minutes`],
+            ['Breakdowns', `how ${guestsWord} checked in, attendance, gender${hasSponsors ? ', sponsor clicks' : ''}`],
+            [`${template.attendee.singular} list`, `every ${template.attendee.singular.toLowerCase()} and every answer, numbered`]
+          ]}
+          csvNote={`Every ${template.attendee.singular.toLowerCase()} with their answers, how they checked in and when`}
+          scopeLegend={`Which ${guestsWord}`}
+          scopes={[
+            { key: 'all', label: `All ${guestsWord}`, count: attendees.length },
+            ...(hasExportFilter ? [{ key: 'filter', label: 'Only the current filter', sub: exportFilterLabel, count: filteredAttendees.length }] : [])
+          ]}
+          fileName={(format) => (format === 'csv' ? `${safeFileName(program.title)}-${safeFileName(template.attendee.plural).toLowerCase()}.csv` : `${safeFileName(program.title)}-Event-report.pdf`)}
+          pages={(scope) => estimatePages(scope === 'filter' ? filteredAttendees.length : attendees.length)}
           busy={exportBusy}
+          disabled={(format) => format === 'csv' && attendees.length === 0}
           onClose={() => { if (!exportBusy) setExportOpen(false); }}
           onDownload={downloadExport}
         />

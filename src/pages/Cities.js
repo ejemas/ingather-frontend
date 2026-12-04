@@ -5,6 +5,7 @@ import {
   addCity,
   cancelJoinInvite,
   declineJoinInvite,
+  getCitiesExport,
   getCitiesOverview,
   getCityActivity,
   getCityStatus,
@@ -20,6 +21,8 @@ import { getDashboardBootstrap } from '../api/programService';
 import { clearDashboardCache } from '../api/dashboardCache';
 import IgDashShell, { DashIcon, DashDialog } from '../components/IgDashShell';
 import { useToast } from '../components/Toast';
+import IgExportModal from '../components/IgExportModal';
+import { buildCsv, downloadCitiesPdf, downloadCsv, flattenCityExport, HQ_COLUMNS, safeFileName } from '../utils/rsvpExport';
 import { useEventTemplate } from '../context/EventTemplateContext';
 import { endCityMode, getCityMode, startCityMode } from '../utils/cityMode';
 import { formatNumber, localToday } from '../utils/dashboardFormat';
@@ -332,6 +335,9 @@ function Cities() {
   const [loadError, setLoadError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
+  // HQ export: every city's RSVPs as a PDF report or a CSV file.
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(null);
   const [dialog, setDialog] = useState(null);
@@ -441,6 +447,26 @@ function Cities() {
       return null;
     } finally {
       setBusy(false);
+    }
+  };
+
+  const downloadExport = async (format, range) => {
+    setExporting(true);
+    try {
+      const data = await getCitiesExport(range);
+      const rangeLabel = range === 'all' ? 'All events' : 'Upcoming events';
+      if (format === 'csv') {
+        downloadCsv(buildCsv(HQ_COLUMNS, flattenCityExport(data)), `${safeFileName(data.hqName)}-cities-rsvps.csv`);
+      } else {
+        await downloadCitiesPdf({ data, rangeLabel });
+      }
+      if (data.truncated) toast.warning(`Downloaded the first ${formatNumber(data.maxRows)} RSVPs. Export each city's page for the rest.`);
+      else toast.success(format === 'csv' ? 'CSV downloaded.' : 'Cities report downloaded.');
+      setExportOpen(false);
+    } catch (error) {
+      toast.error(error.response?.data?.error || (error?.message ? `Could not export: ${error.message}` : 'Could not export. Please try again.'));
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -599,6 +625,19 @@ function Cities() {
           </div>
         )}
 
+        {isHqView && cities.length > 0 && (
+          <div className="ig-ct-toolbar">
+            <span className="ig-db-card-title">
+              <strong>Your cities</strong>
+              <span>{plural(cities.length, 'city', 'cities')}{pendingJoins.length > 0 ? ` · ${formatNumber(pendingJoins.length)} waiting to accept` : ''}</span>
+            </span>
+            <button type="button" className="ig-st-pill ig-pd-pill ig-ct-export" onClick={() => setExportOpen(true)}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v12" /><path d="m7 11 5 5 5-5" /><path d="M5 20h14" /></svg>
+              Export report
+            </button>
+          </div>
+        )}
+
         {cities.length === 0 && pendingJoins.length === 0 ? (
           <div className="ig-pe-empty">
             <span className="ig-ct-pin is-xl" aria-hidden="true">{DashIcon.cities}</span>
@@ -635,6 +674,27 @@ function Cities() {
         {body}
       </div>
 
+      {exportOpen && (
+        <IgExportModal
+          title="Export every city"
+          meta={[hqName || 'Your HQ', plural(cities.length, 'city', 'cities')].join(' · ')}
+          reportItems={[
+            ['Summary', 'total RSVPs, check-ins and QR passes across every city'],
+            ['By city', 'RSVPs and check-ins for each city, side by side'],
+            ['Guest list', 'every guest, grouped by city and numbered']
+          ]}
+          csvNote="One row per guest with their city and event, contact details, ticket type, attendance, RSVP date and QR status"
+          scopeLegend="Which RSVP pages"
+          scopes={[
+            { key: 'upcoming', label: `Upcoming ${eventsWord}`, sub: 'Pages for events that have not happened yet' },
+            { key: 'all', label: `All ${eventsWord}`, sub: 'Including past ones' }
+          ]}
+          fileName={(format) => (format === 'csv' ? `${safeFileName(hqName)}-cities-rsvps.csv` : `${safeFileName(hqName)}-Cities-report.pdf`)}
+          busy={exporting}
+          onClose={() => setExportOpen(false)}
+          onDownload={downloadExport}
+        />
+      )}
       {addOpen && <AddCityModal hqName={hqName} busy={busy} onClose={() => { if (!busy) setAddOpen(false); }} onSubmit={submitAdd} />}
 
       {dialog?.action === 'rename' && (
