@@ -85,6 +85,18 @@ export const adminData = {
   teamResend: (id) => adminApi.post(`/team/${id}/resend`),
   activity: (params) => adminApi.get('/activity', { params }),
   activityExport: (params) => adminApi.get('/activity/export', { params, responseType: 'blob' }),
+  interns: (params) => adminApi.get('/interns', { params }),
+  internAdd: (body) => adminApi.post('/interns', body),
+  internSave: (id, body) => adminApi.post(`/interns/${id}`, body),
+  internRevoke: (id, revoked) => adminApi.post(`/interns/${id}/revoke`, { revoked }),
+  internDelete: (id) => adminApi.post(`/interns/${id}/delete`),
+  // The certificate file goes as the request body itself (PDF, PNG or JPEG, up to 5 MB).
+  internUpload: (id, file) => adminApi.put(`/interns/${id}/file`, file, {
+    headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name || '') },
+    timeout: 60000
+  }),
+  internRemoveFile: (id) => adminApi.post(`/interns/${id}/file/remove`),
+  internFile: (id) => adminApi.get(`/interns/${id}/file`, { responseType: 'blob' }),
   joinCheck: (token) => adminApi.get(`/join/${encodeURIComponent(token)}`),
   join: (token, password) => adminApi.post('/join', { token, password })
 };

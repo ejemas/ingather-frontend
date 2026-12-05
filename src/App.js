@@ -32,6 +32,7 @@ const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const ConfirmDevice = lazy(() => import('./pages/ConfirmDevice'));
 const LegalPage = lazy(() => import('./pages/LegalPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
+const VerifyCertificate = lazy(() => import('./pages/VerifyCertificate'));
 
 function RouteFallback() {
   return (
@@ -80,6 +81,8 @@ function App() {
                 <Route path="/privacy" element={<LegalPage doc="privacy" />} />
                 <Route path="/terms" element={<LegalPage doc="terms" />} />
                 <Route path="/contact" element={<LegalPage doc="contact" />} />
+                <Route path="/verify" element={<VerifyCertificate />} />
+                <Route path="/verify/:code" element={<VerifyCertificate />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>

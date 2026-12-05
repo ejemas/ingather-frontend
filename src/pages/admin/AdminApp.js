@@ -15,6 +15,7 @@ import AdminBroadcasts from './AdminBroadcasts';
 import AdminTeam from './AdminTeam';
 import AdminLocked from './AdminLocked';
 import AdminActivity from './AdminActivity';
+import AdminInterns from './AdminInterns';
 import { AdminSessionContext, useAdminSession, canOpen } from './AdminSession';
 import '../../styles/IgAdmin.css';
 
@@ -144,6 +145,7 @@ export default function AdminApp() {
             <Route path="events" element={<Section name="events"><AdminEvents /></Section>} />
             <Route path="help" element={<Section name="help"><AdminHelp /></Section>} />
             <Route path="broadcasts" element={<Section name="broadcasts"><AdminBroadcasts /></Section>} />
+            <Route path="interns" element={<Section name="interns"><AdminInterns /></Section>} />
             <Route path="team" element={<Section name="team"><AdminTeam /></Section>} />
             <Route path="activity" element={<Section name="activity"><AdminActivity /></Section>} />
           </Route>

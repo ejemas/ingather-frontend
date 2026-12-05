@@ -12,6 +12,7 @@ export const ADMIN_SECTIONS = [
   { key: 'events', label: 'Events', to: '/admin/events' },
   { key: 'help', label: 'Help', to: '/admin/help', badge: 'helpWaiting' },
   { key: 'broadcasts', label: 'Broadcasts', to: '/admin/broadcasts' },
+  { key: 'interns', label: 'Interns', to: '/admin/interns' },
   { key: 'team', label: 'Team', to: '/admin/team' },
   { key: 'activity', label: 'Activity log', to: '/admin/activity', ownerOnly: true }
 ];

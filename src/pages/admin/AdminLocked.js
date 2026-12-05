@@ -9,6 +9,7 @@ const TITLES = {
   overview: 'Overview',
   orgs: 'Organisations',
   events: 'Events',
+  interns: 'Interns',
   team: 'Team',
   activity: 'Activity log'
 };

@@ -29,6 +29,7 @@ export const ADMIN_ICONS = {
   "down": [2, "<path d=\"M6 9l6 6 6-6\"/>"],
   "logout": [2, "<path d=\"M15 4h3a2 2 0 012 2v12a2 2 0 01-2 2h-3\"/><path d=\"M10 17l-5-5 5-5M5 12h11\"/>"],
   "plus": [2, "<path d=\"M12 5v14M5 12h14\"/>"],
+  "interns": [2, "<path d=\"M2 9l10-5 10 5-10 5z\"/><path d=\"M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5\"/><path d=\"M22 9v6\"/>"],
   "export": [2, "<path d=\"M12 3v12M7 10l5 5 5-5\"/><path d=\"M4 21h16\"/>"],
 };
 
@@ -41,6 +42,7 @@ export const ADMIN_NAV_ICONS = {
   "broadcasts": [1.8, "<path d=\"M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1z\"/><path d=\"M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13\"/>"],
   "team": [1.8, "<circle cx=\"9\" cy=\"8\" r=\"3.5\"/><path d=\"M2.5 20a6.5 6.5 0 0113 0\"/><circle cx=\"17\" cy=\"9\" r=\"2.5\"/><path d=\"M16 14.2a5 5 0 016 4.8\"/>"],
   "activity": [1.8, "<path d=\"M3 12h4l3-8 4 16 3-8h4\"/>"],
+  "interns": [1.8, "<path d=\"M2 9l10-5 10 5-10 5z\"/><path d=\"M6 11v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5\"/><path d=\"M22 9v6\"/>"],
 };
 
 export const ADMIN_UI_ICONS = {
