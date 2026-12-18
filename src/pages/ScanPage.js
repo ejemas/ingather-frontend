@@ -7,6 +7,7 @@ import { useToast } from '../components/Toast';
 import { useEventTemplate } from '../context/EventTemplateContext';
 import { playSuccessSound, playErrorSound } from '../utils/scanSounds';
 import { formatTimeRange, weekdayShortDate } from '../utils/dashboardFormat';
+import { loadWithRetry, useBackOnline } from '../utils/connection';
 import '../styles/IgGuest.css';
 
 const INGATHER_PUBLIC_ORIGIN = 'https://ingather.app';
@@ -1038,7 +1039,8 @@ function ScanPage() {
       setPersonalizedMessage('');
       const [fingerprint, programData] = await Promise.all([
         getDeviceFingerprint(),
-        getProgramInfo(programId)
+        // On a slow connection, try again by itself before showing "We couldn't reach Ingather".
+        loadWithRetry(() => getProgramInfo(programId))
       ]);
 
       deviceFingerprintRef.current = fingerprint;
@@ -1107,9 +1109,18 @@ function ScanPage() {
     initializeScan();
   };
 
+  const retryDetails = () => {
+    setLoading(true);
+    loadProgramDetailsOnly();
+  };
+
+  // Try again by itself as soon as the phone is back online.
+  useBackOnline(loadError === 'network' && !alreadyScanned, retryCheckIn);
+  useBackOnline(detailsOnly && !loading && !programData, retryDetails);
+
   const loadProgramDetailsOnly = async () => {
     try {
-      const data = await getProgramInfo(programId);
+      const data = await loadWithRetry(() => getProgramInfo(programId));
       setProgramData(data);
     } catch (error) {
       console.error('Error loading event details:', error);
@@ -1585,7 +1596,9 @@ function ScanPage() {
     if (!programData) {
       return (
         <GuestShell center>
-          <GuestStatus icon={GuestIcon.wifi} tone="grey" title={`We couldn't load this ${eventWord}`} text="Check your internet connection and open the link again." />
+          <GuestStatus icon={GuestIcon.wifi} tone="grey" title={`We couldn't load this ${eventWord}`} text="Your internet connection may be slow. Check your mobile data or Wi-Fi and try again.">
+            <button type="button" className="ig-gs-btn" onClick={retryDetails}>Try again</button>
+          </GuestStatus>
         </GuestShell>
       );
     }

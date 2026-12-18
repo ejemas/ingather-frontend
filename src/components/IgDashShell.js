@@ -161,6 +161,14 @@ function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live
     navigate('/cities');
     window.scrollTo(0, 0);
   };
+  // Lead changes stay on HQ's own sign-in: go back to HQ with this city's lead options open.
+  const manageLead = () => {
+    const cityId = cityMode?.city?.id;
+    endCityMode();
+    clearDashboardCache();
+    navigate(cityId ? `/cities?lead=${encodeURIComponent(cityId)}` : '/cities');
+    window.scrollTo(0, 0);
+  };
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', night ? 'dark' : 'light');
@@ -359,7 +367,10 @@ function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live
                 <strong>You're managing {cityMode.city.name || cityMode.city.cityName}</strong>
                 <span>Anything you create or change here belongs to {cityMode.city.cityName || 'this city'}. Changes are recorded for HQ.</span>
               </span>
-              <button type="button" className="ig-db-citybar-btn" onClick={backToHq}>{DashIcon.chevronLeft}Back to HQ</button>
+              <span className="ig-db-citybar-actions">
+                <button type="button" className="ig-db-citybar-btn is-ghost" onClick={manageLead}>{DashIcon.cities}Manage lead</button>
+                <button type="button" className="ig-db-citybar-btn" onClick={backToHq}>{DashIcon.chevronLeft}Back to HQ</button>
+              </span>
             </div>
           )}
           {pendingInvite && (

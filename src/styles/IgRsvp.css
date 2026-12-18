@@ -447,3 +447,10 @@
 .ig-rv-citylist { grid-template-columns: minmax(0, 1fr); }
 .ig-wl-form .ig-rv-citylist label { justify-content: flex-start; gap: 12px; padding: 0 16px; text-align: left; }
 .ig-rv-citypick .ig-wl-submit:disabled { cursor: not-allowed; }
+
+/* Connection problems: a slow or missing internet connection, not a missing page */
+.ig-rv-state-icon.is-warm { background: #FFF1E7; border-color: #FAD4BB; color: #C84B07; }
+.ig-rv-retry { border: 0; font-family: inherit; cursor: pointer; align-self: stretch; }
+.ig-rv-retry:focus-visible { outline: 3px solid #E8590C; outline-offset: 2px; }
+.ig-rv-slow { flex-basis: 100%; order: -1; display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; font-size: 14px; color: #5A5A5A; }
+.ig-rv-slow .ig-wl-spinner { border-color: rgba(200, 75, 7, 0.25); border-top-color: #C84B07; }

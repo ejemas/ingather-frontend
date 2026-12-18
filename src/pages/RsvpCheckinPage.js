@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { QRCodeCanvas } from 'qrcode.react';
 import { getRsvpPass } from '../api/preEventService';
+import { loadWithRetry, useBackOnline } from '../utils/connection';
 import { tierStyle } from '../utils/ticketTiers';
 import '../styles/IgPass.css';
 
@@ -59,7 +60,8 @@ function RsvpCheckinPage() {
     }
     let active = true;
     setState((prev) => ({ ...prev, status: 'loading' }));
-    getRsvpPass(token)
+    // On a slow connection, try again by itself before showing the offline note.
+    loadWithRetry(() => getRsvpPass(token), { shouldStop: () => !active })
       .then((data) => { if (active) setState({ status: 'ready', pass: data.pass }); })
       .catch((error) => {
         if (!active) return;
@@ -70,6 +72,9 @@ function RsvpCheckinPage() {
   }, [token]);
 
   useEffect(() => load(), [load]);
+
+  // Load the details by itself as soon as the phone is back online.
+  useBackOnline(state.status === 'offline', () => { load(); });
 
   useEffect(() => {
     const title = state.pass?.event?.title;

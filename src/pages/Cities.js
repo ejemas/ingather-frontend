@@ -22,6 +22,7 @@ import { clearDashboardCache } from '../api/dashboardCache';
 import IgDashShell, { DashIcon, DashDialog } from '../components/IgDashShell';
 import { useToast } from '../components/Toast';
 import IgExportModal from '../components/IgExportModal';
+import IgAllCityRsvps from '../components/IgAllCityRsvps';
 import { buildCsv, downloadCitiesPdf, downloadCsv, flattenCityExport, HQ_COLUMNS, safeFileName } from '../utils/rsvpExport';
 import { useEventTemplate } from '../context/EventTemplateContext';
 import { endCityMode, getCityMode, startCityMode } from '../utils/cityMode';
@@ -209,6 +210,52 @@ function ActivityModal({ city, onClose }) {
   );
 }
 
+// Opened from "Manage lead" inside a city's dashboard: this city's lead options in one place.
+function LeadPanel({ city, busy, onClose, onPick }) {
+  useDialogKeys(onClose, busy);
+  const created = city.origin === 'created';
+  const lead = city.lead || {};
+  const status = lead.status || 'none';
+  return (
+    <div className="ig-db-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
+      <div className="ig-db-dialog ig-pd-modal ig-ct-modal" role="dialog" aria-modal="true" aria-labelledby="ig-ct-leadp-title">
+        <div className="ig-pd-modal-head">
+          <span>
+            <h2 id="ig-ct-leadp-title">{city.cityName} lead</h2>
+            <p>{created ? 'The person who runs this city with their own sign-in.' : `${city.cityName} joined with its own account.`}</p>
+          </span>
+          <button type="button" className="ig-db-round-btn is-sm" aria-label="Close" onClick={onClose} disabled={busy}>{DashIcon.close}</button>
+        </div>
+        {created ? (
+          <>
+            <div className="ig-ct-lead ig-ct-leadp-current">
+              <span className="ig-ct-lead-text">
+                <span>Lead</span>
+                <strong title={lead.email}>{lead.email || 'No lead yet'}</strong>
+              </span>
+              <span className={`ig-ct-pill is-${status}`}>{LEAD_LABEL[status] || 'No lead'}</span>
+            </div>
+            <div className="ig-ct-leadp-actions">
+              <button type="button" className="ig-db-btn-ink" disabled={busy} onClick={() => onPick('lead')}>{status === 'none' ? 'Add a lead' : 'Change lead'}</button>
+              {(status === 'invited' || status === 'expired') && (
+                <button type="button" className="ig-db-btn-ghost" disabled={busy} onClick={() => onPick('resend')}>{busy ? 'Sending…' : 'Resend invite'}</button>
+              )}
+              {status !== 'none' && (
+                <button type="button" className="ig-db-btn-ghost is-danger" disabled={busy} onClick={() => onPick('removeLead')}>Remove lead</button>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="ig-pd-muted">Its owner signs in with their own account, so there is no lead for HQ to add or remove. You can still manage its events and RSVP pages from Open dashboard.</p>
+        )}
+        <div className="ig-db-dialog-actions">
+          <button type="button" className="ig-db-btn-ghost" onClick={onClose} disabled={busy}>Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- City card ---------------- */
 
 function CityCard({ city, opening, onOpen, onAction, eventsWord }) {
@@ -340,6 +387,7 @@ function Cities() {
   const [exporting, setExporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(null);
+  const [openingPage, setOpeningPage] = useState(null);
   const [dialog, setDialog] = useState(null);
 
   // Coming to Cities always means working as HQ again in this tab. Runs once, when the page opens,
@@ -405,6 +453,18 @@ function Cities() {
     next.delete('ended');
     setParams(next, { replace: true });
   }, [params, setParams]);
+
+  // "Manage lead" from inside a city's dashboard: open that city's lead options once the cities load.
+  useEffect(() => {
+    const leadFor = params.get('lead');
+    if (!leadFor || !overview) return;
+    const next = new URLSearchParams(params);
+    next.delete('lead');
+    setParams(next, { replace: true });
+    const city = (overview.cities || []).find((item) => String(item.id) === leadFor);
+    if (city) setDialog({ action: 'leadPanel', city });
+    else toastRef.current.warning('That city is no longer part of your HQ.');
+  }, [params, setParams, overview]);
 
   // Live numbers: refresh while the page is open and visible.
   const isHqView = Boolean(status?.available) && status?.role !== 'city';
@@ -500,6 +560,25 @@ function Cities() {
       toast.error(error.response?.data?.error || 'Could not open this city. Please try again.');
     } finally {
       setOpening(null);
+    }
+  };
+
+  // All RSVPs card: open a guest's RSVP page inside their city's dashboard (same city pass as Open dashboard).
+  const openRsvpPage = async (row) => {
+    setOpeningPage(`${row.cityId}:${row.preEventId}`);
+    try {
+      const data = await openCity(row.cityId);
+      if (!startCityMode({ token: data.token, city: data.city })) {
+        toast.error('Your browser blocked this. Allow site storage, then try again.');
+        return;
+      }
+      clearDashboardCache();
+      navigate(`/pre-events/${row.preEventId}`);
+      window.scrollTo(0, 0);
+    } catch (error) {
+      toast.error(error.response?.data?.error || 'Could not open this city. Please try again.');
+    } finally {
+      setOpeningPage(null);
     }
   };
 
@@ -653,6 +732,8 @@ function Cities() {
             ))}
           </div>
         )}
+
+        {isHqView && cities.length > 0 && <IgAllCityRsvps onOpenPage={openRsvpPage} openingKey={openingPage} />}
       </>
     );
   }
@@ -729,6 +810,18 @@ function Cities() {
         />
       )}
       {dialog?.action === 'activity' && <ActivityModal city={target} onClose={() => setDialog(null)} />}
+      {dialog?.action === 'leadPanel' && (
+        <LeadPanel
+          city={cities.find((item) => item.id === target.id) || target}
+          busy={busy}
+          onClose={() => { if (!busy) setDialog(null); }}
+          onPick={(action) => {
+            const city = cities.find((item) => item.id === target.id) || target;
+            if (action === 'resend') run(() => resendCityInvite(city.id));
+            else setDialog({ action, city });
+          }}
+        />
+      )}
       {dialog?.action === 'removeLead' && (
         <DashDialog
           tone="danger"

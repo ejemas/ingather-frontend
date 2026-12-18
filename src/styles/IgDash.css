@@ -2766,6 +2766,13 @@ html[data-theme="dark"] .ig-ed-winner-done { background: #142A1E; color: #3CCB7F
 .ig-db-citybar-btn:hover { opacity: 0.92; }
 .ig-db-citybar-btn:focus-visible { outline: 2px solid var(--db-orange); outline-offset: 2px; }
 .ig-db-citybar.is-invite .ig-db-citybar-icon { background: var(--db-ink-btn); }
+.ig-db-citybar-actions { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.ig-db-citybar-btn.is-ghost { background: var(--db-card); color: var(--db-ink) !important; border: 1px solid var(--db-peach-line); }
+.ig-db-citybar-btn.is-ghost svg { width: 16px; height: 16px; }
+.ig-ct-leadp-current { margin: 4px 0 0; }
+.ig-ct-leadp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.ig-ct-leadp-actions .is-danger { color: #C92A2A; border-color: #F3C9C9; }
+html[data-theme="dark"] .ig-ct-leadp-actions .is-danger { color: #FF8A8A; border-color: #5A2A2A; }
 
 /* Cities page */
 .ig-ct-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
@@ -2855,6 +2862,8 @@ html[data-theme="dark"] .ig-ct-pill.is-expired { background: #3D1B1B; color: #F7
   .ig-ct-invite-actions > * { flex: 1; }
   .ig-db-citybar { flex-wrap: wrap; }
   .ig-db-citybar-btn { width: 100%; justify-content: center; }
+  .ig-db-citybar-actions { width: 100%; }
+  .ig-db-citybar-actions .ig-db-citybar-btn { flex: 1; width: auto; }
 }
 .ig-ct-live .ig-db-live-dot { background: var(--db-orange); flex: none; }
 
@@ -2948,3 +2957,47 @@ html[data-theme="dark"] .ig-ex-switch button.is-on { background: var(--db-ink); 
 @media (max-width: 380px) {
   .ig-ex-thumb { display: none; }
 }
+
+/* ---------- HQ Cities: All RSVPs card (Dec 2026, view-only) ---------- */
+.ig-ar { display: flex; flex-direction: column; gap: 16px; margin-top: 24px; }
+.ig-ar-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.ig-ar-range { display: inline-flex; padding: 3px; gap: 2px; background: var(--db-sunk); border-radius: 999px; }
+.ig-ar-range button { min-height: 34px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--db-muted); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.ig-ar-range button.is-on { background: var(--db-card); color: var(--db-ink); box-shadow: 0 1px 2px rgba(17, 17, 17, 0.08); }
+.ig-ar-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0; background: var(--db-line); border: 1px solid var(--db-line); border-radius: 14px; overflow: hidden; }
+.ig-ar-totals > div { padding: 12px 16px; background: var(--db-card); }
+.ig-ar-totals dt { font-size: 12px; color: var(--db-muted); }
+.ig-ar-totals dd { margin: 2px 0 0; font-size: 22px; font-weight: 700; color: var(--db-ink); font-variant-numeric: tabular-nums; }
+.ig-ar-totals > div:first-child dd { color: var(--db-orange-deep); }
+.ig-ar-cities { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+.ig-ar-cities button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border: 1px solid var(--db-line); border-radius: 999px; background: var(--db-card); color: var(--db-ink); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.ig-ar-cities button em { font-style: normal; font-weight: 600; color: var(--db-muted); font-variant-numeric: tabular-nums; }
+.ig-ar-cities button.is-on { background: var(--db-ink-btn); border-color: var(--db-ink-btn); color: #FFFFFF; }
+.ig-ar-cities button.is-on em { color: rgba(255, 255, 255, 0.72); }
+.ig-ar-tools { display: flex; flex-wrap: wrap; gap: 10px; }
+.ig-ar-tools .ig-ae-search { flex: 1 1 260px; max-width: 360px; min-height: 44px; }
+.ig-ar-tools .ig-pd-select { width: auto; min-width: 160px; min-height: 44px; }
+.ig-ar-list { display: flex; flex-direction: column; gap: 12px; transition: opacity 0.15s ease; }
+.ig-ar-list.is-refreshing { opacity: 0.55; pointer-events: none; }
+.ig-ar-city { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--db-peach); color: var(--db-orange-deep); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ig-ar-page { max-width: 200px; }
+.ig-ar .ig-pd-table td:first-child .ig-pd-person { max-width: 240px; }
+.ig-ar-page > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--db-ink); }
+.ig-ar-page > small { display: block; font-size: 12px; color: var(--db-muted); }
+.ig-ar-card-page { margin: 0; font-size: 12px; color: var(--db-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ig-ar-open { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ig-ar-open.is-compact { min-height: 34px; padding: 0 12px; font-size: 12px; }
+.ig-pd-person.is-static:hover strong { text-decoration: none; }
+.ig-ar-loading { display: flex; flex-direction: column; gap: 8px; }
+.ig-ar-loading span { height: 48px; border-radius: 10px; background: var(--db-sunk); animation: ig-ar-pulse 1.2s ease-in-out infinite; }
+@keyframes ig-ar-pulse { 50% { opacity: 0.55; } }
+@media (max-width: 760px) {
+  .ig-ar-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ig-ar-totals dd { font-size: 19px; }
+  .ig-ar-range { width: 100%; }
+  .ig-ar-range button { flex: 1; }
+  .ig-ar-tools .ig-ae-search { max-width: none; flex-basis: 100%; }
+  .ig-ar-tools .ig-pd-select { flex: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .ig-ar-loading span { animation: none; } }
+@media (max-width: 1400px) { .ig-ar .ig-ar-when { display: none; } .ig-ar-page { max-width: 170px; } .ig-ar .ig-pd-table td:first-child .ig-pd-person { max-width: 200px; } }

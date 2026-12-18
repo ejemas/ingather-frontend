@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getPublicPreEvent, submitPreEventRsvp } from '../api/preEventService';
 import { getCommunityCta, getCommunityLabel } from '../utils/communityLinks';
+import { isConnectionProblem, isOffline, loadWithRetry, useBackOnline, useOnlineStatus } from '../utils/connection';
 import '../styles/IgWaitlist.css';
 import '../styles/IgRsvp.css';
 
@@ -199,6 +200,18 @@ const CheckIcon = ({ size = 26 }) => (
   </svg>
 );
 
+const NoSignalIcon = () => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 8.5a15 15 0 0 1 4.2-2.7" />
+    <path d="M10.6 5.1A15 15 0 0 1 22 8.5" />
+    <path d="M5 12.5a10 10 0 0 1 3.4-2.1" />
+    <path d="M14 10.3a10 10 0 0 1 5 2.2" />
+    <path d="M8.5 16a5 5 0 0 1 7 0" />
+    <path d="M12 20h.01" />
+    <path d="M3 3l18 18" />
+  </svg>
+);
+
 const LockIcon = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="5" y="11" width="14" height="10" rx="2" />
@@ -258,6 +271,12 @@ function RsvpPage({ previewEvent = null }) {
   const [emailWarning, setEmailWarning] = useState('');
   const [serverError, setServerError] = useState('');
   const [loadError, setLoadError] = useState('');
+  // 'connection' when the page could not reach Ingather (slow or no internet), as opposed to a
+  // link that is wrong or an event that was removed.
+  const [loadProblem, setLoadProblem] = useState('');
+  const [slowLoad, setSlowLoad] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const online = useOnlineStatus();
   const [submittedEmail, setSubmittedEmail] = useState('');
   const [submittedName, setSubmittedName] = useState('');
   const [shareNote, setShareNote] = useState('');
@@ -273,7 +292,13 @@ function RsvpPage({ previewEvent = null }) {
       try {
         setLoading(true);
         setLoadError('');
-        const response = await getPublicPreEvent(slug);
+        setLoadProblem('');
+        setSlowLoad(false);
+        // On a slow connection the page tries again by itself before showing an error.
+        const response = await loadWithRetry(() => getPublicPreEvent(slug), {
+          shouldStop: () => !active,
+          onRetry: () => { if (active) setSlowLoad(true); }
+        });
         if (!response?.preEvent) {
           throw new Error('RSVP page not found.');
         }
@@ -281,9 +306,16 @@ function RsvpPage({ previewEvent = null }) {
       } catch (error) {
         if (!active) return;
         setPreEvent(null);
-        setLoadError(error.response?.data?.error || error.message || 'This RSVP page could not be loaded.');
+        if (isConnectionProblem(error)) {
+          setLoadProblem('connection');
+        } else {
+          setLoadError(error.response?.data?.error || error.message || 'This RSVP page could not be loaded.');
+        }
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setSlowLoad(false);
+        }
       }
     };
 
@@ -291,7 +323,10 @@ function RsvpPage({ previewEvent = null }) {
     return () => {
       active = false;
     };
-  }, [slug, isPreview]);
+  }, [slug, isPreview, reloadKey]);
+
+  // Reload by itself as soon as the phone is back online.
+  useBackOnline(loadProblem === 'connection', () => setReloadKey((key) => key + 1));
 
   useEffect(() => {
     if (!isPreview && preEvent?.title) {
@@ -442,6 +477,14 @@ function RsvpPage({ previewEvent = null }) {
         setPreEvent((current) => (current ? { ...current, rsvpEnded: true } : current));
         return;
       }
+      if (isConnectionProblem(error)) {
+        // Their answers stay in the form. If the RSVP did reach us, trying again shows the calm
+        // "already RSVP'd" note instead of a second spot.
+        setServerError(isOffline()
+          ? "You're offline, so your RSVP wasn't sent. Your answers are still here. Connect to the internet and tap Secure my spot again."
+          : "We couldn't send your RSVP because the connection is slow. Your answers are still here. Tap Secure my spot to try again.");
+        return;
+      }
       setServerError(error.response?.data?.error || 'We could not secure your spot. Please try again.');
     } finally {
       setSubmitting(false);
@@ -484,6 +527,31 @@ function RsvpPage({ previewEvent = null }) {
             <div className="ig-rv-skel ig-rv-skel-line short" />
           </div>
           <div className="ig-rv-aside"><div className="ig-rv-skel ig-rv-skel-card" /></div>
+          {slowLoad && (
+            <p className="ig-rv-slow" role="status">
+              <span className="ig-wl-spinner" aria-hidden="true" />
+              Your connection seems slow. Still loading the RSVP page…
+            </p>
+          )}
+        </main>
+      </RsvpShell>
+    );
+  }
+
+  if (!preEvent && loadProblem === 'connection') {
+    return (
+      <RsvpShell preview={isPreview}>
+        <main className="ig-rv-main ig-rv-missing">
+          <div className="ig-rv-card ig-rv-state" role="alert">
+            <span className="ig-rv-state-icon is-warm"><NoSignalIcon /></span>
+            <h1>{online ? "We couldn't load this page" : "You're offline"}</h1>
+            <p>
+              {online
+                ? 'Your internet connection may be slow. The RSVP link is fine. Check your mobile data or Wi-Fi and try again.'
+                : 'Connect to mobile data or Wi-Fi. This page will load by itself as soon as you are back online.'}
+            </p>
+            <button type="button" className="ig-rv-btn-primary ig-rv-retry" onClick={() => setReloadKey((key) => key + 1)}>Try again</button>
+          </div>
         </main>
       </RsvpShell>
     );
