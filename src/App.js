@@ -1,5 +1,5 @@
 import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Navigate, Routes, Route } from 'react-router-dom';
 import { ToastProvider } from './components/Toast';
 import { EventTemplateProvider } from './context/EventTemplateContext';
 import './styles/globals.css';
@@ -18,12 +18,15 @@ const ScanPage = lazy(() => import('./pages/ScanPage'));
 const PreEvents = lazy(() => import('./pages/PreEvents'));
 const CreatePreEvent = lazy(() => import('./pages/CreatePreEvent'));
 const PreEventDetail = lazy(() => import('./pages/PreEventDetail'));
+const TicketSales = lazy(() => import('./pages/TicketSales'));
 const Cities = lazy(() => import('./pages/Cities'));
 const CityInvite = lazy(() => import('./pages/CityInvite'));
 const RsvpPage = lazy(() => import('./pages/RsvpPage'));
+const FlyerPage = lazy(() => import('./pages/FlyerPage'));
+const Billing = lazy(() => import('./pages/Billing'));
+const BillingReturn = lazy(() => import('./pages/BillingReturn'));
 const RsvpCheckinPage = lazy(() => import('./pages/RsvpCheckinPage'));
 const RsvpScannerPage = lazy(() => import('./pages/RsvpScannerPage'));
-const WaitlistPage = lazy(() => import('./pages/WaitlistPage'));
 const AdminWaitlistPage = lazy(() => import('./pages/AdminWaitlistPage'));
 const AdminApp = lazy(() => import('./pages/admin/AdminApp'));
 const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
@@ -51,6 +54,8 @@ function App() {
             <Suspense fallback={<RouteFallback />}>
               <Routes>
                 <Route path="/settings" element={<Settings />} />
+                <Route path="/billing" element={<Billing />} />
+                <Route path="/billing/return" element={<BillingReturn />} />
                 <Route path="/help" element={<Help />} />
                 <Route path="/help/:number" element={<Help />} />
                 <Route path="/programs" element={<AllPrograms />} />
@@ -62,6 +67,7 @@ function App() {
                 <Route path="/pre-events" element={<PreEvents />} />
                 <Route path="/pre-events/create" element={<CreatePreEvent />} />
                 <Route path="/pre-events/:id" element={<PreEventDetail />} />
+                <Route path="/pre-events/:id/tickets" element={<TicketSales />} />
                 <Route path="/cities" element={<Cities />} />
                 <Route path="/city-invite/:token" element={<CityInvite />} />
                 <Route path="/create-program" element={<CreateProgram />} />
@@ -69,9 +75,11 @@ function App() {
                 <Route path="/program/:id/edit" element={<CreateProgram />} />
                 <Route path="/scan/:programId" element={<ScanPage />} />
                 <Route path="/rsvp/:slug" element={<RsvpPage />} />
+                <Route path="/rsvp/:slug/flyer" element={<FlyerPage />} />
                 <Route path="/rsvp-checkin/:token" element={<RsvpCheckinPage />} />
                 <Route path="/rsvp-scanner/:scannerToken" element={<RsvpScannerPage />} />
-                <Route path="/waitlist" element={<WaitlistPage />} />
+                {/* Sign-up is open to everyone (Dec 2026); old waitlist links lead to it. */}
+                <Route path="/waitlist" element={<Navigate to="/register" replace />} />
                 <Route path="/admin/waitlist" element={<AdminWaitlistPage />} />
                 <Route path="/admin/*" element={<AdminApp />} />
                 <Route path="/verify-email" element={<VerifyEmail />} />

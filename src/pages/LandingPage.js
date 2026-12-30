@@ -2,9 +2,8 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import SignupIntentModal from '../components/SignupIntentModal';
 import { getDiscoverPreEvents } from '../api/preEventService';
+import { CountUp, GiftDraw, HeroLive, LiveBars, canAnimate, useCurrentSection, useReveal } from '../components/IgLandingMotion';
 import '../styles/IgLanding.css';
-
-const INVITE_ONLY_MODE = process.env.REACT_APP_INVITE_ONLY_MODE !== 'false';
 
 const Check = ({ size = 14, width = 2.6, color = 'currentColor' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -18,34 +17,34 @@ const segments = [
   { id: 'church', img: '/landing/seg-church.jpg', pos: 'center 30%', alt: 'Women worshipping with raised hands during a church service', label: 'Churches', title: 'Count every service without a register', text: 'Members and first-timers scan in at the door, and your team sees the numbers live.' },
   { id: 'boot', img: '/landing/seg-boot.jpg', pos: 'center 35%', alt: 'Young developers working on laptops at a bootcamp session', label: 'Bootcamps', title: 'Track attendance session by session', text: 'Every session gets its own check-in, with clean records you can export.' },
   { id: 'corp', img: '/landing/seg-corp.jpg', pos: 'center 45%', alt: 'Delegates seated in a large hall at a corporate summit', label: 'Corporate Events', title: 'Keep a clean record of every company event', text: 'Collect the details your team needs, then download the attendance report.' },
-  { id: 'comm', img: '/landing/seg-comm.jpg', pos: 'center 35%', alt: 'Community members with hands raised at an evening gathering', label: 'Communities', title: 'Welcome everyone by name', text: 'Personal welcome flyers and gift draws make every guest feel seen.' }
+  { id: 'comm', img: '/landing/seg-comm.jpg', pos: 'center 35%', alt: 'Community members with hands raised at an evening gathering', label: 'Communities', title: 'Welcome everyone by name', text: 'A greeting by name and gift draws make every guest feel seen.' }
 ];
 
 const faqs = [
   { q: 'Do guests need to download an app?', a: 'No. Guests scan the event QR code with their phone camera and check in on a web page.' },
   { q: 'Can I bring my existing guest list?', a: 'Yes. Import up to 5,000 guests from CSV or Excel and send each one a personal QR pass.' },
   { q: 'Does it work for hybrid events?', a: 'Yes. Your RSVP page can ask whether each guest is attending in person or online.' },
-  ...(INVITE_ONLY_MODE
-    ? [{ q: 'Why is Ingather invite-only?', a: "We're opening access in phases so every team has a smooth first event. Join the waitlist and we'll email your invite." }]
-    : []),
-  { q: 'How much does it cost?', a: 'Ingather is free to start.' }
+  { q: 'How much does it cost?', a: 'Ingather is free for one upcoming event with up to 100 guests. For more, a single event is ₦5,000 for up to 1,000 guests or ₦9,999 for up to 5,000. If you host often, the monthly plan is ₦15,000.' }
 ];
 
 const menuLinks = [
-  ['top', 'Start Here'],
   ['features', 'Features'],
   ['how', 'How it Works'],
   ['discover', 'Discover'],
   ['faq', 'FAQs']
 ];
 
-const prefersReducedMotion = () => (
-  typeof window !== 'undefined'
-  && typeof window.matchMedia === 'function'
-  && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-);
+// 'top' has no menu item (the logo goes there), so no item is marked while reading the hero.
+const SECTION_IDS = ['top', ...menuLinks.map(([id]) => id)];
 
 const LIVE_COUNT = 642;
+
+// Height %, colour and the guests each bar stands for (they add up to 642).
+const ARRIVAL_BARS = [[12, '#FDE7D7', 23], [28, '#FAD4BB', 54], [58, '#F7B48A', 112], [100, '#E8590C', 193], [76, '#F47A35', 147], [40, '#F7B48A', 78], [18, '#FAD4BB', 35]];
+const SPONSOR_BARS = [[55, '#FAD4BB'], [85, '#E8590C'], [40, '#F7B48A'], [65, '#F47A35']];
+
+// Starts an element's entrance a little later than its neighbours.
+const after = (ms) => ({ '--d': `${ms}ms` });
 
 const formatEventDate = (value) => {
   if (!value) return 'Date coming soon';
@@ -71,29 +70,12 @@ function LandingPage() {
   const [discoverLoaded, setDiscoverLoaded] = useState(false);
   const [segId, setSegId] = useState('church');
   const [menuOpen, setMenuOpen] = useState(false);
-  const [footerEmail, setFooterEmail] = useState('');
-  const [liveCount, setLiveCount] = useState(LIVE_COUNT);
   const [thumb, setThumb] = useState(null);
-  const [barsArmed, setBarsArmed] = useState(false);
-  const [barsIn, setBarsIn] = useState(false);
+  const [motion] = useState(canAnimate);
+  const rootRef = useRef(null);
   const tabsRef = useRef(null);
-  const barsRef = useRef(null);
-
-  // Hero card: count up to 642 once, on first load
-  useLayoutEffect(() => {
-    if (prefersReducedMotion() || typeof window.requestAnimationFrame !== 'function') return undefined;
-    let frame;
-    const start = window.performance.now();
-    const duration = 900;
-    setLiveCount(0);
-    const tick = (now) => {
-      const t = Math.min(1, (now - start) / duration);
-      setLiveCount(Math.round(LIVE_COUNT * (1 - Math.pow(1 - t, 3))));
-      if (t < 1) frame = window.requestAnimationFrame(tick);
-    };
-    frame = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frame);
-  }, []);
+  const currentSection = useCurrentSection(SECTION_IDS);
+  useReveal(rootRef, motion, `${discoverLoaded}-${discoverEvents.length}`);
 
   // Event-type tabs: slide the white card and orange bar to the chosen tab
   useLayoutEffect(() => {
@@ -115,21 +97,6 @@ function LandingPage() {
     observer.observe(list);
     return () => observer.disconnect();
   }, [segId]);
-
-  // Arrivals chart: bars grow once when scrolled into view
-  useEffect(() => {
-    const node = barsRef.current;
-    if (!node || prefersReducedMotion() || typeof window.IntersectionObserver !== 'function') return undefined;
-    setBarsArmed(true);
-    const observer = new window.IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        setBarsIn(true);
-        observer.disconnect();
-      }
-    }, { threshold: 0.4 });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -170,10 +137,6 @@ function LandingPage() {
 
   const openSignupIntent = () => {
     setMenuOpen(false);
-    if (INVITE_ONLY_MODE) {
-      navigate('/waitlist');
-      return;
-    }
     setShowSignupIntent(true);
   };
 
@@ -187,17 +150,10 @@ function LandingPage() {
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  const handleFooterSubmit = (event) => {
-    event.preventDefault();
-    navigate('/waitlist', { state: { email: footerEmail.trim() } });
-  };
-
-  const primaryLabel = INVITE_ONLY_MODE ? 'Join the Waitlist' : 'Get Started Free';
-  const navCtaLabel = INVITE_ONLY_MODE ? 'Join Waitlist' : 'Start Free';
   const seg = segments.find((item) => item.id === segId) || segments[2];
 
   return (
-    <div className="ig-lp">
+    <div className={`ig-lp${motion ? ' has-motion' : ''}`} ref={rootRef}>
       <div className="ig-lp-frame">
         <div className="ig-lp-col">
 
@@ -208,14 +164,16 @@ function LandingPage() {
                 <img src="/ingather-logo.png" alt="Ingather" />
               </a>
               <div className="ig-lp-navlinks">
-                <a href="#top" onClick={scrollTo('top')} className="is-current">Start Here<span aria-hidden="true" /></a>
-                <a href="#features" onClick={scrollTo('features')}>Features</a>
-                <a href="#how" onClick={scrollTo('how')}>How it Works</a>
-                <a href="#discover" onClick={scrollTo('discover')}>Discover</a>
-                <a href="#faq" onClick={scrollTo('faq')}>FAQs</a>
-                <a href="/login" onClick={(e) => { e.preventDefault(); navigate('/login'); }}>Log in</a>
+                {menuLinks.map(([id, label]) => (
+                  <a key={id} href={`#${id}`} data-label={label} onClick={scrollTo(id)} className={id === currentSection ? 'is-current' : ''} aria-current={id === currentSection ? 'location' : undefined}>
+                    {label}<span aria-hidden="true" />
+                  </a>
+                ))}
               </div>
-              <button type="button" className="ig-lp-navcta" onClick={openSignupIntent}>{navCtaLabel}</button>
+              <div className="ig-lp-navend">
+                <a href="/login" className="ig-lp-navlogin" onClick={(e) => { e.preventDefault(); navigate('/login'); }}>Log in</a>
+                <button type="button" className="ig-lp-navcta" onClick={openSignupIntent}>Get Started</button>
+              </div>
               <button
                 type="button"
                 className="ig-lp-burger"
@@ -237,16 +195,15 @@ function LandingPage() {
                 <div className="ig-lp-backdrop" onClick={() => setMenuOpen(false)} aria-hidden="true" />
                 <div className="ig-lp-menu">
                   <nav aria-label="Menu">
-                    {menuLinks.map(([id, label], index) => (
-                      <a key={id} href={`#${id}`} onClick={scrollTo(id)} className={index === 0 ? 'is-current' : ''}>
+                    {menuLinks.map(([id, label]) => (
+                      <a key={id} href={`#${id}`} onClick={scrollTo(id)} className={id === currentSection ? 'is-current' : ''}>
                         {label}
-                        {index === 0 && <span aria-hidden="true" />}
+                        {id === currentSection && <span aria-hidden="true" />}
                       </a>
                     ))}
                   </nav>
                   <div className="ig-lp-menu-rule" />
                   <div className="ig-lp-menu-ctas">
-                    <button type="button" className="ig-lp-menu-primary" onClick={openSignupIntent}>{navCtaLabel}</button>
                     <button type="button" className="ig-lp-menu-secondary" onClick={() => navigate('/login')}>Log in</button>
                   </div>
                 </div>
@@ -265,7 +222,7 @@ function LandingPage() {
               <h1>A guest arrival system that works like your best <span className="ig-lp-mark">Usher</span></h1>
               <p className="ig-lp-lead">Great events deserve a system that does it all, from RSVP pages and QR check-ins to live attendance and reports you can act on.</p>
               <div className="ig-lp-hero-ctas">
-                <button type="button" className="ig-lp-btn-primary" onClick={openSignupIntent}>{primaryLabel}</button>
+                <button type="button" className="ig-lp-btn-primary" onClick={openSignupIntent}>Get Started Free</button>
                 <a href="#discover" onClick={scrollTo('discover')} className="ig-lp-btn-explore">
                   <span className="ig-lp-btn-explore-icon">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>
@@ -281,16 +238,7 @@ function LandingPage() {
                 />
                 <div className="ig-lp-shade" aria-hidden="true" />
                 <div className="ig-lp-hero-fade" aria-hidden="true" />
-                <div className="ig-lp-livecard" aria-hidden="true">
-                  <div className="ig-lp-livecard-top"><span>Live check-ins</span><span className="ig-lp-dot is-pulse" /></div>
-                  <div className="ig-lp-livecard-num"><span>{liveCount}</span><span>guests in</span></div>
-                  <div className="ig-lp-livecard-bar"><div /></div>
-                  <div className="ig-lp-livecard-row"><span>First-timers</span><strong>118</strong></div>
-                </div>
-                <div className="ig-lp-hero-toast" aria-hidden="true">
-                  <span className="ig-lp-hero-toast-icon"><Check /></span>
-                  <span><strong>Adaeze Okafor</strong> checked in, 9:42</span>
-                </div>
+                <HeroLive total={LIVE_COUNT} check={<Check />} />
               </div>
             </section>
 
@@ -323,7 +271,7 @@ function LandingPage() {
                   </span>
                 )}
               </div>
-              <div className="ig-lp-segcard" role="tabpanel">
+              <div className="ig-lp-segcard" role="tabpanel" data-reveal="">
                 <div className="ig-lp-segimg">
                   {segments.map((item) => (
                     <img
@@ -347,11 +295,11 @@ function LandingPage() {
 
             {/* BEFORE / AFTER */}
             <section id="features" className="ig-lp-sec ig-lp-center">
-              <span className="ig-lp-eyebrow">Before and After</span>
-              <h2 className="ig-lp-h2">Retire the Register at the Door</h2>
-              <p className="ig-lp-sub">Paper sign-in sheets slow the queue, lose half the names and leave you counting by hand after everyone has gone home.</p>
+              <span className="ig-lp-eyebrow" data-reveal="">Before and After</span>
+              <h2 className="ig-lp-h2" data-reveal="" style={after(60)}>Retire the Register at the Door</h2>
+              <p className="ig-lp-sub" data-reveal="" style={after(120)}>Paper sign-in sheets slow the queue, lose half the names and leave you counting by hand after everyone has gone home.</p>
               <div className="ig-lp-shell ig-lp-doors">
-                <div className="ig-lp-door ig-lp-door-old">
+                <div className="ig-lp-door ig-lp-door-old" data-reveal="">
                   <div className="ig-lp-door-head">
                     <span className="ig-lp-door-title">
                       <span className="ig-lp-door-badge is-old">
@@ -369,7 +317,7 @@ function LandingPage() {
                   </div>
                   <span className="ig-lp-door-total">Total: counted by hand on Monday.</span>
                 </div>
-                <div className="ig-lp-door ig-lp-door-new">
+                <div className="ig-lp-door ig-lp-door-new" data-reveal="">
                   <div className="ig-lp-door-head">
                     <span className="ig-lp-door-title">
                       <span className="ig-lp-door-badge is-new"><Check width={3} /></span>
@@ -391,32 +339,32 @@ function LandingPage() {
                       </div>
                     ))}
                   </div>
-                  <span className="ig-lp-door-total is-new">Total: <strong>642, counted as they walked in.</strong></span>
+                  <span className="ig-lp-door-total is-new">Total: <strong><CountUp to={LIVE_COUNT} duration={1500} delay={400} spoken />, counted as they walked in.</strong></span>
                 </div>
               </div>
             </section>
 
             {/* HOW IT WORKS */}
             <section id="how" className="ig-lp-sec ig-lp-center">
-              <span className="ig-lp-eyebrow">How it Works</span>
-              <h2 className="ig-lp-h2">From a Shared Link to a Warm Welcome</h2>
-              <p className="ig-lp-sub ig-lp-sub-narrow">What every guest goes through on Ingather. Four steps, all on their own phone.</p>
+              <span className="ig-lp-eyebrow" data-reveal="">How it Works</span>
+              <h2 className="ig-lp-h2" data-reveal="" style={after(60)}>From a Shared Link to a Warm Welcome</h2>
+              <p className="ig-lp-sub ig-lp-sub-narrow" data-reveal="" style={after(120)}>What every guest goes through on Ingather. Four steps, all on their own phone.</p>
               <div className="ig-lp-journey">
-                <div className="ig-lp-journey-line" aria-hidden="true" />
+                <div className="ig-lp-journey-line" aria-hidden="true" data-reveal="" />
                 <div className="ig-lp-journey-grid">
-                  <div className="ig-lp-step">
+                  <div className="ig-lp-step" data-reveal="">
                     <span className="ig-lp-stepnum">1</span>
                     <div className="ig-lp-stepcard ig-lp-rsvpmock" aria-hidden="true">
                       <span className="ig-lp-url">ingather.app/rsvp/lagos-builders</span>
-                      <span className="ig-lp-field" />
-                      <span className="ig-lp-field" />
+                      <span className="ig-lp-field"><i>Chiamaka Eze</i></span>
+                      <span className="ig-lp-field"><i>chiamaka@example.com</i></span>
                       <span className="ig-lp-choice"><span className="is-on">In person</span><span>Online</span></span>
                       <span className="ig-lp-mockbtn">Secure my spot</span>
                     </div>
                     <span className="ig-lp-stepcopy"><strong>RSVP in seconds</strong><span>A branded page with your questions, shared anywhere or listed on Discover.</span></span>
                   </div>
 
-                  <div className="ig-lp-step">
+                  <div className="ig-lp-step" data-reveal="">
                     <span className="ig-lp-stepnum">2</span>
                     <div className="ig-lp-stepcard ig-lp-passmock" aria-hidden="true">
                       <div className="ig-lp-pass">
@@ -428,7 +376,7 @@ function LandingPage() {
                     <span className="ig-lp-stepcopy"><strong>A pass in their inbox</strong><span>Every RSVP gets a personal QR pass by email. Import up to 5,000 guests at once.</span></span>
                   </div>
 
-                  <div className="ig-lp-step">
+                  <div className="ig-lp-step" data-reveal="">
                     <span className="ig-lp-stepnum is-filled">3</span>
                     <div className="ig-lp-stepcard ig-lp-scanmock">
                       <img src="/landing/scan.jpg" alt="A guest scanning the event QR code at the entrance" loading="lazy" />
@@ -441,14 +389,14 @@ function LandingPage() {
                     <span className="ig-lp-stepcopy"><strong>One scan at the gate</strong><span>Walk-ins scan the event QR. Ushers scan passes. No app, no queue at a table.</span></span>
                   </div>
 
-                  <div className="ig-lp-step">
+                  <div className="ig-lp-step" data-reveal="">
                     <span className="ig-lp-stepnum">4</span>
                     <div className="ig-lp-stepcard ig-lp-welcomemock" aria-hidden="true">
                       <span className="ig-lp-welcome-kicker">Welcome note</span>
                       <span className="ig-lp-welcome-text">Chiamaka, you are welcome and deeply valued.</span>
                       <span className="ig-lp-welcome-chip">You won a gift</span>
                     </div>
-                    <span className="ig-lp-stepcopy"><strong>A welcome that feels personal</strong><span>Named welcome flyers, gift draws and your sponsors, right after the scan.</span></span>
+                    <span className="ig-lp-stepcopy"><strong>A welcome that feels personal</strong><span>A greeting by name, your event flyer, gift draws and your sponsors, right after the scan.</span></span>
                   </div>
                 </div>
               </div>
@@ -458,30 +406,26 @@ function LandingPage() {
             <section className="ig-lp-sec">
               <div className="ig-lp-board">
                 <div className="ig-lp-board-left">
-                  <span className="ig-lp-tag">Live Dashboard</span>
-                  <h2 className="ig-lp-h2 is-left">Your Headcount, <span className="ig-lp-mark is-flat">Live</span></h2>
-                  <p className="ig-lp-muted">Watch arrivals as they happen. Know when to start, how many chairs to add and who came for the first time.</p>
+                  <span className="ig-lp-tag" data-reveal="">Live Dashboard</span>
+                  <h2 className="ig-lp-h2 is-left" data-reveal="" style={after(60)}>Your Headcount, <span className="ig-lp-mark is-flat">Live</span></h2>
+                  <p className="ig-lp-muted" data-reveal="" style={after(120)}>Watch arrivals as they happen. Know when to start, how many chairs to add and who came for the first time.</p>
                   <div className="ig-lp-bignum-wrap" aria-hidden="true">
                     <span>Lagos Builders Summit, in the room now</span>
-                    <span className="ig-lp-bignum">642</span>
+                    <span className="ig-lp-bignum"><CountUp to={LIVE_COUNT} duration={1400} /></span>
                   </div>
                 </div>
                 <div className="ig-lp-board-right" aria-hidden="true">
                   <div className="ig-lp-stats">
-                    <div className="is-hot"><span>RSVP fast-track</span><strong>391</strong></div>
-                    <div><span>Walk-ins</span><strong>251</strong></div>
-                    <div><span>First-timers</span><strong>118<small> new</small></strong></div>
+                    <div className="is-hot" data-reveal=""><span>RSVP fast-track</span><strong><CountUp to={391} /></strong></div>
+                    <div data-reveal="" style={after(80)}><span>Walk-ins</span><strong><CountUp to={251} delay={80} /></strong></div>
+                    <div data-reveal="" style={after(160)}><span>First-timers</span><strong><CountUp to={118} delay={160} /><small> new</small></strong></div>
                   </div>
-                  <div className="ig-lp-chart">
+                  <div className="ig-lp-chart" data-reveal="" style={after(120)}>
                     <div className="ig-lp-chart-head"><span>Arrivals every 30 minutes</span><span className="ig-lp-updating"><span className="is-pulse" />Updating live</span></div>
-                    <div className={`ig-lp-bars${barsArmed ? ' is-armed' : ''}${barsIn ? ' is-in' : ''}`} ref={barsRef}>
-                      {[[12, '#FDE7D7'], [28, '#FAD4BB'], [58, '#F7B48A'], [100, '#E8590C'], [76, '#F47A35'], [40, '#F7B48A'], [18, '#FAD4BB']].map(([h, c], i) => (
-                        <div key={i} style={{ height: `${h}%`, background: c, transitionDelay: `${i * 35}ms` }} />
-                      ))}
-                    </div>
+                    <LiveBars className="ig-lp-bars" bars={ARRIVAL_BARS} />
                     <div className="ig-lp-chart-axis"><span>8:00</span><span>9:00</span><span>10:00</span><span>11:00</span></div>
                   </div>
-                  <div className="ig-lp-reportbar">
+                  <div className="ig-lp-reportbar" data-reveal="">
                     <span><strong>When it ends, the report is ready</strong><span>Every attendee, their answers, gift winners and sponsor taps.</span></span>
                     <span className="ig-lp-exportchip">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>
@@ -494,17 +438,14 @@ function LandingPage() {
 
             {/* BENTO */}
             <section className="ig-lp-sec ig-lp-center">
-              <span className="ig-lp-eyebrow">Event Day</span>
-              <h2 className="ig-lp-h2 ig-lp-h2-narrow">Happier Guests, Better-Run Events</h2>
-              <p className="ig-lp-sub">Use the screen every guest sees after scanning to welcome them, reward them, and bring sponsors along.</p>
+              <span className="ig-lp-eyebrow" data-reveal="">Event Day</span>
+              <h2 className="ig-lp-h2 ig-lp-h2-narrow" data-reveal="" style={after(60)}>Happier Guests, Better-Run Events</h2>
+              <p className="ig-lp-sub" data-reveal="" style={after(120)}>Use the screen every guest sees after scanning to welcome them, reward them, and bring sponsors along.</p>
               <div className="ig-lp-shell ig-lp-bento">
-                <div className="ig-lp-gift">
+                <div className="ig-lp-gift" data-reveal="">
                   <div className="ig-lp-giftimg">
                     <img src="/landing/gifting.jpg" alt="A small orange gift box tied with a satin bow" loading="lazy" />
-                    <div className="ig-lp-gifttoast" aria-hidden="true">
-                      <span><strong>Chiamaka Eze</strong> won a gift</span>
-                      <span className="ig-lp-giftchip">Gifted</span>
-                    </div>
+                    <GiftDraw />
                   </div>
                   <div className="ig-lp-giftcopy">
                     <h3>Gift Draws</h3>
@@ -512,20 +453,16 @@ function LandingPage() {
                   </div>
                 </div>
                 <div className="ig-lp-bento-right">
-                  <div className="ig-lp-sponsor">
+                  <div className="ig-lp-sponsor" data-reveal="" style={after(100)}>
                     <div>
                       <h3>Sponsor Analytics</h3>
                       <p>Show sponsor flyers in rotation or by share of attendees, then see how many people tapped through.</p>
                     </div>
-                    <div className="ig-lp-sponsorbars" aria-hidden="true">
-                      {[[55, '#FAD4BB'], [85, '#E8590C'], [40, '#F7B48A'], [65, '#F47A35']].map(([h, c], i) => (
-                        <div key={i} style={{ height: `${h}%`, background: c }} />
-                      ))}
-                    </div>
+                    <div aria-hidden="true" className="ig-lp-sponsorwrap"><LiveBars className="ig-lp-sponsorbars" bars={SPONSOR_BARS} /></div>
                   </div>
-                  <div className="ig-lp-group">
+                  <div className="ig-lp-group" data-reveal="" style={after(180)}>
                     <h3>Group Check-in</h3>
-                    <span>Up to 3 guests<br />per phone</span>
+                    <span>Up to <CountUp from={1} to={3} duration={1300} delay={300} spoken /> guests<br />per phone</span>
                   </div>
                 </div>
               </div>
@@ -533,16 +470,18 @@ function LandingPage() {
 
             {/* DISCOVER */}
             <section id="discover" className="ig-lp-sec ig-lp-center">
-              <span className="ig-lp-eyebrow">Discover</span>
-              <h2 className="ig-lp-h2">Gatherings Open for RSVP</h2>
+              <span className="ig-lp-eyebrow" data-reveal="">Discover</span>
+              <h2 className="ig-lp-h2" data-reveal="" style={after(60)}>Gatherings Open for RSVP</h2>
               {discoverEvents.length > 0 ? (
                 <div className="ig-lp-discover">
-                  {discoverEvents.map((event) => (
+                  {discoverEvents.map((event, index) => (
                     <a
                       key={event.id}
                       href={`/rsvp/${event.slug}`}
                       onClick={(e) => { e.preventDefault(); navigate(`/rsvp/${event.slug}`); }}
                       className="ig-lp-event"
+                      data-reveal=""
+                      style={after(index * 90)}
                     >
                       <span className="ig-lp-event-media">
                         {event.bannerUrl ? (
@@ -573,12 +512,12 @@ function LandingPage() {
             {/* FAQ */}
             <section id="faq" className="ig-lp-sec ig-lp-faq">
               <div className="ig-lp-faq-head">
-                <span className="ig-lp-tag">FAQs</span>
-                <h2 className="ig-lp-h2 is-left is-bold">Questions organizers ask</h2>
+                <span className="ig-lp-tag" data-reveal="">FAQs</span>
+                <h2 className="ig-lp-h2 is-left is-bold" data-reveal="" style={after(60)}>Questions organizers ask</h2>
               </div>
               <div className="ig-lp-faq-list">
                 {faqs.map((item, index) => (
-                  <details key={item.q} open={index === 0}>
+                  <details key={item.q} open={index === 0} data-reveal="" style={after(Math.min(index, 4) * 60)}>
                     <summary>
                       {item.q}
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
@@ -591,12 +530,12 @@ function LandingPage() {
 
             {/* FINAL CTA */}
             <section className="ig-lp-ctawrap">
-              <div className="ig-lp-cta">
+              <div className="ig-lp-cta" data-reveal="">
                 <img src="/landing/cta.jpg" alt="" loading="lazy" />
                 <div className="ig-lp-cta-glow" aria-hidden="true" />
                 <h2>One Platform for Every Gathering</h2>
-                <p>{INVITE_ONLY_MODE ? 'Join the waitlist and run your next event on Ingather.' : 'Create your workspace and run your next event on Ingather.'}</p>
-                <button type="button" className="ig-lp-btn-white" onClick={openSignupIntent}>{primaryLabel}</button>
+                <p>Create your workspace and run your next event on Ingather.</p>
+                <button type="button" className="ig-lp-btn-white" onClick={openSignupIntent}>Get Started Free</button>
                 <div className="ig-lp-cta-points">
                   <span><Check width={2.4} color="#F59A5F" />Free to start</span>
                   <span><Check width={2.4} color="#F59A5F" />No app for guests</span>
@@ -613,22 +552,6 @@ function LandingPage() {
                 <img src="/ingather-logo.png" alt="Ingather" />
                 <p>Ingather helps organizers run RSVPs, QR check-ins and live attendance for every kind of gathering.</p>
               </div>
-              {INVITE_ONLY_MODE && (
-                <form className="ig-lp-foot-form" onSubmit={handleFooterSubmit}>
-                  <label htmlFor="footer-email">Get your invite</label>
-                  <div className="ig-lp-foot-field">
-                    <input
-                      id="footer-email"
-                      type="email"
-                      placeholder="Enter your email"
-                      autoComplete="email"
-                      value={footerEmail}
-                      onChange={(e) => setFooterEmail(e.target.value)}
-                    />
-                    <button type="submit">Join Waitlist</button>
-                  </div>
-                </form>
-              )}
             </div>
             <div className="ig-lp-foot-cols">
               <div>
@@ -641,7 +564,7 @@ function LandingPage() {
                 <span>Events</span>
                 <a href="/discover" onClick={(e) => { e.preventDefault(); navigate('/discover'); }}>Discover</a>
                 <a href="/login" onClick={(e) => { e.preventDefault(); navigate('/login'); }}>Log in</a>
-                <a href="/waitlist" onClick={(e) => { e.preventDefault(); openSignupIntent(); }}>{navCtaLabel}</a>
+                <a href="/register" onClick={(e) => { e.preventDefault(); openSignupIntent(); }}>Get Started</a>
               </div>
               <div>
                 <span>Built For</span>

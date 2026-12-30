@@ -99,22 +99,36 @@
 }
 .ig-lp-navlinks a { color: var(--ig-text); white-space: nowrap; }
 .ig-lp-navlinks a:hover { color: var(--ig-ink); }
-.ig-lp-navlinks a.is-current {
-  position: relative;
-  color: var(--ig-ink);
-  font-weight: 600;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-}
-.ig-lp-navlinks a.is-current span {
+.ig-lp-navlinks a[data-label] { position: relative; display: inline-flex; flex-direction: column; align-items: center; }
+/* Keeps room for the bold version, so the menu never shifts when the current section changes. */
+.ig-lp-navlinks a[data-label]::after { content: attr(data-label); height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+.ig-lp-navlinks a.is-current { color: var(--ig-ink); font-weight: 600; }
+.ig-lp-navlinks a[data-label] span {
   position: absolute;
   bottom: -8px;
   width: 4px;
   height: 4px;
   border-radius: 999px;
   background: var(--ig-orange);
+  transform: scale(0);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
+.ig-lp-navlinks a.is-current span { transform: scale(1); }
+
+.ig-lp-navend { display: flex; align-items: center; gap: 4px; }
+.ig-lp-navlogin {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ig-ink) !important;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+.ig-lp-navlogin:hover { background: var(--ig-paper); }
 
 .ig-lp-navcta {
   display: inline-flex;
@@ -688,7 +702,8 @@
   gap: 8px;
 }
 .ig-lp-url { font-size: 11px; color: var(--ig-muted); overflow-wrap: anywhere; }
-.ig-lp-field { height: 34px; border-radius: 10px; border: 1px solid #E2E2E0; }
+.ig-lp-field { height: 34px; border-radius: 10px; border: 1px solid #E2E2E0; display: flex; align-items: center; padding: 0 10px; font-size: 12px; color: var(--ig-text); overflow: hidden; }
+.ig-lp-field i { font-style: normal; white-space: nowrap; }
 .ig-lp-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .ig-lp-choice span {
   padding: 7px;
@@ -819,7 +834,8 @@
 .ig-lp-updating { display: inline-flex; align-items: center; gap: 6px; color: var(--ig-orange-deep); font-weight: 600; white-space: nowrap; }
 .ig-lp-updating span { width: 6px; height: 6px; border-radius: 999px; background: var(--ig-orange); }
 .ig-lp-bars { height: 150px; display: flex; align-items: flex-end; gap: 8px; }
-.ig-lp-bars div { flex: 1; border-radius: 6px; }
+.ig-lp-livebar { flex: 1; position: relative; min-width: 0; }
+.ig-lp-livebar i { position: absolute; inset: 0; border-radius: 6px; transform-origin: bottom; }
 .ig-lp-chart-axis { display: flex; justify-content: space-between; font-size: 11px; color: #8A8A8A; }
 
 .ig-lp-reportbar {
@@ -901,9 +917,8 @@
 .ig-lp-sponsor > div:first-child { flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .ig-lp-sponsor h3 { font-size: 18px; font-weight: 600; }
 .ig-lp-sponsor p { font-size: 14px; color: var(--ig-soft); }
+.ig-lp-sponsorwrap { flex: 1 1 200px; min-width: 0; }
 .ig-lp-sponsorbars {
-  flex: 1 1 200px;
-  min-width: 0;
   height: 120px;
   background: #FFFFFF;
   border: 1px solid var(--ig-line);
@@ -913,7 +928,6 @@
   align-items: flex-end;
   gap: 10px;
 }
-.ig-lp-sponsorbars div { flex: 1; border-radius: 6px; }
 .ig-lp-group {
   background: linear-gradient(160deg, #F47A35 0%, #C84B07 100%);
   color: #FFFFFF;
@@ -1144,7 +1158,9 @@
 
 /* ---------- Phone and small tablet ---------- */
 @media (max-width: 900px) {
-  .ig-lp-navlinks { display: none; }
+  .ig-lp-navlinks, .ig-lp-navlogin { display: none; }
+  .ig-lp-navend { margin-left: auto; }
+  .ig-lp-burger { display: inline-flex; }
   .ig-lp-journey-line { display: none; }
   .ig-lp-journey-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 12px; }
 }
@@ -1157,9 +1173,6 @@
   }
   .ig-lp-frame { border: 0; border-radius: 0; }
   .ig-lp-col { border-left: 0; border-right: 0; }
-
-  .ig-lp-navcta { display: none; }
-  .ig-lp-burger { display: inline-flex; }
 
   .ig-lp-hero { padding-top: 56px; }
   .ig-lp-hero h1 { font-size: 40px; }
@@ -1302,17 +1315,122 @@
   animation: igLpPulse 1.8s ease-out infinite;
 }
 
-/* Arrivals chart: bars grow once in view */
-.ig-lp-bars div { transform-origin: bottom; }
-.ig-lp-bars.is-armed div { transform: scaleY(0); }
-.ig-lp-bars.is-armed.is-in div { transform: scaleY(1); transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
-
 /* Discover cards */
 .ig-lp-event img { transition: transform 0.3s ease; }
 @media (hover: hover) {
   .ig-lp-event:hover img { transform: scale(1.03); }
 }
 
+/* ---------- Scroll motion (Dec 2026) ----------
+   Only when .has-motion is on: elements wait hidden, then play once when data-seen is set.
+   "backwards" fill means each element returns to its normal styles afterwards, so hover still works. */
+.ig-lp-num { font: inherit; font-variant-numeric: tabular-nums; letter-spacing: inherit; }
+.ig-lp .ig-lp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ig-lp-livebar i { transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.ig-lp-livebar span {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--ig-ink);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+}
+.ig-lp-livebar:hover span { opacity: 1; transform: translate(-50%, 0); }
+.ig-lp-livebar:hover i { filter: brightness(0.94); }
+
+.ig-lp.has-motion [data-reveal]:not([data-seen]) { opacity: 0; }
+.ig-lp.has-motion [data-reveal][data-seen] { animation: igLpUp 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0ms) backwards; }
+
+/* Hero: the live card and toast slide in, then guests keep arriving for a few seconds */
+.has-motion .ig-lp-livecard { animation: igLpFromRight 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.25s backwards; }
+.has-motion .ig-lp-livecard-bar div { transform-origin: left; animation: igLpGrowX 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) 0.5s backwards; }
+.has-motion .ig-lp-hero-toast { animation: igLpUp 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) 0.6s backwards; }
+.has-motion .ig-lp-hero-toast-text { animation: igLpUpSmall 0.35s ease backwards; }
+.has-motion .ig-lp-hero-toast-icon { animation: igLpPop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.has-motion .ig-lp-num.is-tick { display: inline-block; animation: igLpUpSmall 0.3s ease backwards; }
+
+/* Before and after: names are handwritten one by one, while Ingather ticks them off quickly */
+.has-motion .ig-lp-door-new { --d: 150ms; }
+.has-motion [data-seen] .ig-lp-sheet > div > span:not(:first-child) { animation: igLpWrite 0.7s ease-in-out backwards; }
+.has-motion [data-seen] .ig-lp-sheet > div:nth-child(1) > span:nth-child(2) { animation-delay: 0.4s; }
+.has-motion [data-seen] .ig-lp-sheet > div:nth-child(1) > span:nth-child(3) { animation-delay: 0.95s; }
+.has-motion [data-seen] .ig-lp-sheet > div:nth-child(2) > span:nth-child(2) { animation-delay: 1.4s; }
+.has-motion [data-seen] .ig-lp-sheet > div:nth-child(2) > span:nth-child(3) { animation-delay: 1.95s; }
+.has-motion [data-seen] .ig-lp-sheet > div:nth-child(3) > span:nth-child(2) { animation-delay: 2.5s; animation-duration: 1.1s; }
+.has-motion [data-seen] .ig-lp-list > div { animation: igLpUpSmall 0.4s ease backwards; }
+.has-motion [data-seen] .ig-lp-list .ig-lp-tick { animation: igLpPop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.has-motion [data-seen] .ig-lp-list > div:nth-child(1), .has-motion [data-seen] .ig-lp-list > div:nth-child(1) .ig-lp-tick { animation-delay: 0.45s; }
+.has-motion [data-seen] .ig-lp-list > div:nth-child(2), .has-motion [data-seen] .ig-lp-list > div:nth-child(2) .ig-lp-tick { animation-delay: 0.7s; }
+.has-motion [data-seen] .ig-lp-list > div:nth-child(3), .has-motion [data-seen] .ig-lp-list > div:nth-child(3) .ig-lp-tick { animation-delay: 0.95s; }
+.has-motion [data-seen] .ig-lp-list > div:nth-child(4), .has-motion [data-seen] .ig-lp-list > div:nth-child(4) .ig-lp-tick { animation-delay: 1.2s; }
+
+/* How it works: the path draws itself and each step plays its own moment */
+.ig-lp.has-motion .ig-lp-journey-line[data-seen] { animation: igLpWrite 1.5s cubic-bezier(0.4, 0.2, 0.3, 1) backwards; }
+@media (min-width: 901px) {
+  .has-motion .ig-lp-step:nth-child(2) { --d: 300ms; }
+  .has-motion .ig-lp-step:nth-child(3) { --d: 600ms; }
+  .has-motion .ig-lp-step:nth-child(4) { --d: 900ms; }
+}
+.has-motion [data-seen] .ig-lp-stepnum { animation: igLpPop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--d, 0ms) + 0.1s) backwards; }
+.has-motion [data-seen] .ig-lp-field i { animation: igLpWrite 0.7s steps(14) calc(var(--d, 0ms) + 0.6s) backwards; }
+.has-motion [data-seen] .ig-lp-field + .ig-lp-field i { animation-delay: calc(var(--d, 0ms) + 1.4s); }
+.has-motion [data-seen] .ig-lp-mockbtn { animation: igLpPress 0.4s ease calc(var(--d, 0ms) + 2.3s); }
+.ig-lp-pass { position: relative; }
+.has-motion [data-seen] .ig-lp-pass::after {
+  content: '';
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  top: 34px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ig-orange);
+  box-shadow: 0 0 10px rgba(232, 89, 12, 0.7);
+  opacity: 0;
+  animation: igLpScan 1.5s ease-in-out calc(var(--d, 0ms) + 0.7s) 2;
+}
+.has-motion [data-seen] .ig-lp-scantoast { animation: igLpUp 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--d, 0ms) + 0.7s) backwards; }
+.has-motion [data-seen] .ig-lp-scantoast .ig-lp-tick { animation: igLpPop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--d, 0ms) + 1s) backwards; }
+.has-motion [data-seen] .ig-lp-welcome-text { animation: igLpUp 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) calc(var(--d, 0ms) + 0.4s) backwards; }
+.has-motion [data-seen] .ig-lp-welcome-chip { animation: igLpPop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--d, 0ms) + 1.1s) backwards; }
+
+/* Gift draw: the "Gifted" chip pops in once the winner is chosen */
+.ig-lp-gifttoast strong { font-variant-numeric: tabular-nums; }
+.has-motion .ig-lp-gifttoast:not(.has-won) .ig-lp-giftchip { visibility: hidden; }
+.has-motion .ig-lp-gifttoast.has-won .ig-lp-giftchip { animation: igLpPop 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+
+/* Closing banner: the photo settles into place */
+.has-motion .ig-lp-cta[data-seen] > img { animation: igLpSettle 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+
+/* Cards lift slightly under the mouse */
+.ig-lp-stepcard, .ig-lp-gift, .ig-lp-sponsor, .ig-lp-group, .ig-lp-stats > div { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+@media (hover: hover) {
+  .ig-lp-stepcard:hover, .ig-lp-gift:hover, .ig-lp-sponsor:hover, .ig-lp-group:hover, .ig-lp-stats > div:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 32px -24px rgba(60, 30, 5, 0.45);
+  }
+}
+
+@media print {
+  .ig-lp.has-motion [data-reveal]:not([data-seen]) { opacity: 1; }
+}
+
+@keyframes igLpUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes igLpUpSmall { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes igLpFromRight { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes igLpPop { from { opacity: 0; transform: scale(0.4); } to { opacity: 1; transform: none; } }
+@keyframes igLpGrowX { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes igLpWrite { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -2% -20% 0); } }
+@keyframes igLpPress { 50% { transform: scale(0.95); } }
+@keyframes igLpScan { 0% { opacity: 0; transform: none; } 15%, 85% { opacity: 1; } 50% { transform: translateY(84px); } 100% { opacity: 0; transform: none; } }
+@keyframes igLpSettle { from { transform: scale(1.08); } to { transform: none; } }
 @keyframes igLpFade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes igLpRise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @keyframes igLpDrop { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: none; } }

@@ -1,0 +1,171 @@
+/* Ticket sales (Dec 2026). Public parts build on IgRsvp.css; organiser parts on IgDash.css. */
+
+/* ---------- Event page: choosing tickets ---------- */
+.ig-tk-jump {
+  display: none; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 50px; padding: 0 20px; border: 0; border-radius: 999px;
+  background: var(--ig-orange-deep); color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.ig-tk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.ig-tk-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px; border: 1px solid var(--ig-line); border-radius: 16px; background: #FFFFFF; }
+.ig-tk-list > li.is-on { border-color: var(--ig-orange); background: #FFF8F3; }
+.ig-tk-list > li.is-out { background: var(--ig-paper); }
+.ig-tk-info { display: flex; flex-direction: column; min-width: 0; }
+.ig-tk-info strong { font-size: 15px; font-weight: 600; color: var(--ig-ink); overflow-wrap: anywhere; }
+.ig-tk-price { font-size: 14px; color: var(--ig-text); font-variant-numeric: tabular-nums; }
+.ig-tk-desc { font-size: 12px; line-height: 1.4; color: var(--ig-muted); }
+.ig-tk-few { font-size: 12px; font-weight: 600; color: var(--ig-orange-deep); }
+.ig-tk-list > li.is-out strong, .ig-tk-list > li.is-out .ig-tk-price { color: var(--ig-muted); }
+.ig-tk-out { flex: none; font-size: 13px; font-weight: 600; color: var(--ig-muted); }
+.ig-tk-step { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.ig-tk-step button { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid #E2E2E0; border-radius: 999px; background: #FFFFFF; color: var(--ig-ink); cursor: pointer; transition: transform 0.15s ease; }
+.ig-tk-step button:active:not(:disabled) { transform: scale(0.94); }
+.ig-tk-step button:disabled { color: #B5B5B3; cursor: not-allowed; }
+.ig-tk-step output { min-width: 28px; text-align: center; font-size: 16px; font-weight: 600; color: var(--ig-ink); font-variant-numeric: tabular-nums; }
+.ig-tk-totals { margin: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--ig-text); }
+.ig-tk-totals > div { display: flex; justify-content: space-between; gap: 16px; }
+.ig-tk-totals dt, .ig-tk-totals dd { margin: 0; }
+.ig-tk-totals dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ig-tk-totals .is-total { padding-top: 10px; border-top: 1px solid var(--ig-line); font-size: 18px; font-weight: 600; color: var(--ig-ink); }
+.ig-tk-main:disabled { background: #ECECEA; color: #6B6B6B; opacity: 1; cursor: not-allowed; }
+.ig-tk-main:disabled:hover { background: #ECECEA; }
+
+/* Details */
+.ig-tk-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--ig-text); cursor: pointer; }
+.ig-tk-back:hover { color: var(--ig-ink); text-decoration: underline; text-underline-offset: 3px; }
+.ig-tk-who { font-size: 14px; font-weight: 600; color: var(--ig-ink); }
+.ig-tk-others { display: flex; flex-direction: column; gap: 14px; padding-top: 16px; border-top: 1px solid var(--ig-line); }
+.ig-tk-hint { margin: 0; font-size: 12px; color: var(--ig-muted); }
+.ig-tk-summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px; border: 1px solid #F0F0EE; border-radius: 14px; background: var(--ig-paper); }
+.ig-tk-summary > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; color: var(--ig-muted); }
+.ig-tk-summary strong { font-size: 14px; font-weight: 500; color: var(--ig-text); overflow-wrap: anywhere; }
+.ig-tk-summary b { flex: none; font-size: 18px; font-weight: 600; color: var(--ig-ink); font-variant-numeric: tabular-nums; }
+
+/* After paying */
+.ig-tk-people { list-style: none; margin: 0; padding: 0 14px; border: 1px solid var(--ig-line); border-radius: 16px; }
+.ig-tk-people li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; font-size: 14px; font-weight: 600; color: var(--ig-ink); }
+.ig-tk-people li + li { border-top: 1px solid #F0F0EE; }
+.ig-tk-people li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ig-tk-badge { flex: none; max-width: 50%; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ig-tk-link { align-self: center; min-height: 40px; padding: 0 8px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--ig-orange-deep); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.ig-tk-ring { width: 44px; height: 44px; border-radius: 999px; border: 4px solid var(--ig-peach); border-top-color: var(--ig-orange); animation: igTkSpin 0.9s linear infinite; }
+@keyframes igTkSpin { to { transform: rotate(360deg); } }
+@media (max-width: 940px) { .ig-tk-jump { display: flex; } }
+@media (prefers-reduced-motion: reduce) { .ig-tk-ring { animation-duration: 3s; } .ig-tk-step button { transition: none; } }
+
+/* ---------- Create page ---------- */
+.ig-tk-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ig-tk-option { display: flex; align-items: flex-start; gap: 12px; padding: 16px; text-align: left; border: 1px solid var(--db-line); border-radius: 16px; background: var(--db-card); color: var(--db-ink); font: inherit; cursor: pointer; }
+.ig-tk-option.is-on { border-color: var(--db-orange); background: var(--db-peach-2); }
+.ig-tk-option:disabled { opacity: 0.6; cursor: not-allowed; }
+.ig-tk-option > span:last-child { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.ig-tk-option strong { font-size: 14px; font-weight: 600; }
+.ig-tk-option span span { font-size: 13px; line-height: 1.5; color: var(--db-text-2); }
+.ig-tk-dot { flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 999px; border: 1.5px solid var(--db-faint); background: var(--db-card); }
+.ig-tk-option.is-on .ig-tk-dot { border: 6px solid var(--db-orange-deep); background: #FFFFFF; }
+.ig-tk-new { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--db-line); border-radius: 16px; background: var(--db-soft); }
+.ig-tk-new ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.ig-tk-new li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 10px; align-items: start; }
+.ig-tk-new li > button { margin-top: 38px; }
+.ig-tk-new li .ig-tk-line { grid-column: 1 / -1; font-size: 12px; color: var(--db-muted); }
+.ig-tk-new li + li { padding-top: 14px; border-top: 1px solid var(--db-line); }
+
+/* ---------- Event dashboard ---------- */
+.ig-tk-setup { display: flex; flex-direction: column; gap: 16px; }
+.ig-tk-offer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px; border: 1px solid var(--db-peach-line); border-radius: 16px; background: var(--db-peach-2); }
+.ig-tk-offer > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ig-tk-offer strong { font-size: 14px; font-weight: 600; }
+.ig-tk-offer span span { font-size: 13px; color: var(--db-text-2); }
+.ig-tk-offer button { flex: none; }
+.ig-tk-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ig-tk-scroll { overflow-x: auto; border: 1px solid var(--db-line); border-radius: 14px; }
+.ig-tk-table th, .ig-tk-table td { padding: 14px 16px; text-align: left; vertical-align: middle; color: var(--db-text); white-space: nowrap; }
+.ig-tk-table thead th { padding: 11px 16px; font-size: 12px; font-weight: 500; color: var(--db-muted); background: var(--db-soft); }
+.ig-tk-table tbody tr { border-top: 1px solid var(--db-line); }
+.ig-tk-table td { font-variant-numeric: tabular-nums; }
+.ig-tk-table td strong { font-weight: 600; color: var(--db-ink); }
+.ig-tk-table .is-end { text-align: right; }
+.ig-tk-meter { display: flex; flex-direction: column; gap: 6px; min-width: 130px; }
+.ig-tk-meter > i { display: block; height: 5px; border-radius: 999px; background: var(--db-line); overflow: hidden; }
+.ig-tk-meter > i > b { display: block; height: 100%; border-radius: 999px; background: var(--db-orange); }
+.ig-tk-meter.is-full > i > b { background: var(--db-ink-btn); }
+.ig-tk-state { font-weight: 500; color: #1F8A4C; }
+.ig-tk-state.is-off { color: var(--db-muted); }
+html[data-theme="dark"] .ig-tk-state { color: #3CCB7F; }
+html[data-theme="dark"] .ig-tk-state.is-off { color: var(--db-muted); }
+.ig-tk-two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.ig-tk-two > section { display: flex; flex-direction: column; gap: 12px; }
+.ig-tk-payer { display: flex; flex-direction: column; gap: 10px; }
+.ig-tk-bank { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--db-line); border-radius: 14px; background: var(--db-soft); }
+.ig-tk-bank > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ig-tk-bank strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ig-tk-bank span span { font-size: 13px; color: var(--db-text-2); }
+.ig-tk-ok { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #1F8A4C; }
+html[data-theme="dark"] .ig-tk-ok { color: #3CCB7F; }
+.ig-tk-note { margin: 0; font-size: 13px; line-height: 1.55; color: var(--db-text-2); }
+.ig-tk-note.is-warn { padding: 12px 14px; border: 1px solid var(--db-peach-line); border-radius: 14px; background: var(--db-peach-2); color: var(--db-peach-ink); }
+.ig-tk-bar { display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.ig-tk-bar .ig-pd-toggle { flex: 1 1 280px; border: 0; padding: 0; background: none; }
+.ig-tk-bar-actions { display: flex; gap: 8px; }
+.ig-tk-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+
+/* ---------- Ticket sales page ---------- */
+.ig-tk-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.ig-tk-head > span { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ig-tk-head h1 { font-size: 34px; font-weight: 600; line-height: 1.12; letter-spacing: -0.04em; }
+.ig-tk-next { display: flex; flex-direction: column; gap: 6px; padding: 22px; border-radius: 22px; background: #111111; color: #FFFFFF; font-size: 13px; }
+html[data-theme="dark"] .ig-tk-next { background: #2A2420; }
+.ig-tk-next > span { color: #D6D6D3; }
+.ig-tk-next strong { font-size: 38px; font-weight: 700; line-height: 1.1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.ig-tk-next a { align-self: flex-start; margin-top: 6px; color: #FFFFFF; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.ig-tk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.ig-tk-stats .ig-db-stat > strong { font-size: 28px; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.ig-tk-stats .is-kept { background: var(--db-peach-2); border-color: var(--db-peach-line); }
+.ig-tk-stats .ig-db-stat-head > span:first-child { white-space: normal; }
+.ig-tk-buyer { display: flex; flex-direction: column; }
+.ig-tk-buyer span { font-size: 12px; color: var(--db-muted); }
+.ig-tk-refund { min-height: 36px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--db-orange-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+html[data-theme="dark"] .ig-tk-refund { color: #FF9A5C; }
+.ig-tk-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ig-tk-checks label { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; border: 1px solid var(--db-line); border-radius: 12px; cursor: pointer; }
+.ig-tk-checks input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--db-orange-deep); }
+.ig-tk-checks label > span { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 14px; font-weight: 500; }
+.ig-tk-checks label > span > span { font-size: 12px; font-weight: 400; color: var(--db-muted); }
+.ig-tk-checks b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ig-tk-checks.is-list { max-height: 270px; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.ig-tk-refunds { max-width: 520px; }
+.ig-tk-refunds h2:focus { outline: none; }
+.ig-tk-search { width: 100%; min-height: 46px; }
+.ig-tk-search input { width: 100%; }
+.ig-tk-review { margin: 0; padding: 4px 16px; border: 1px solid var(--db-line); border-radius: 14px; background: var(--db-soft); }
+.ig-tk-review > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; font-size: 14px; color: var(--db-text-2); }
+.ig-tk-review > div + div { border-top: 1px solid var(--db-line); }
+.ig-tk-review dd { margin: 0; font-weight: 600; color: var(--db-ink); font-variant-numeric: tabular-nums; }
+.ig-tk-review .is-total { font-size: 16px; font-weight: 600; color: var(--db-ink); }
+.ig-tk-facts { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: var(--db-text-2); text-align: left; }
+.ig-tk-head-actions { display: flex; flex-direction: row !important; flex-wrap: wrap; gap: 8px !important; }
+
+@media (max-width: 1040px) { .ig-tk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .ig-tk-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .ig-tk-choice { grid-template-columns: minmax(0, 1fr); }
+  .ig-tk-new li { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ig-tk-new li > .ig-st-field:first-child { grid-column: 1 / -1; }
+  .ig-tk-new li > button { grid-column: 1 / -1; width: auto; margin-top: 0; padding: 0 14px; border-radius: 999px; justify-self: start; }
+  .ig-tk-offer { flex-direction: column; align-items: stretch; }
+  .ig-tk-stats { gap: 10px; }
+  .ig-tk-stats .ig-db-stat > strong { font-size: 22px; }
+  .ig-tk-next strong { font-size: 32px; }
+  .ig-tk-head h1 { font-size: 28px; }
+  /* Tables become cards: each cell shows its own label. */
+  .ig-tk-scroll { border: 0; overflow: visible; }
+  .ig-tk-table, .ig-tk-table tbody { display: flex; flex-direction: column; gap: 10px; }
+  .ig-tk-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ig-tk-table tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; border: 1px solid var(--db-line); border-radius: 16px; }
+  .ig-tk-table tbody td, .ig-tk-table tbody th { padding: 0; white-space: normal; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+  .ig-tk-table td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--db-muted); }
+  .ig-tk-table .is-wide { grid-column: 1 / -1; }
+  .ig-tk-table .is-end { text-align: left; }
+  .ig-tk-bar-actions { width: 100%; }
+  .ig-tk-bar-actions > * { flex: 1; }
+}

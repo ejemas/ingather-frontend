@@ -136,3 +136,11 @@ export const saveCityPicker = async (preEventId, { enabled, routes }) => {
   const response = await API.put(`/cities/picker/${preEventId}`, { enabled, routes });
   return response.data;
 };
+
+// "I'll be attending" flyer (Dec 2026, paid plans).
+export const getAttendingFlyer = async (preEventId) => (await API.get(`/pre-events/${preEventId}/flyer`)).data;
+export const saveAttendingFlyer = async (preEventId, data) => (
+  await API.put(`/pre-events/${preEventId}/flyer`, data, { timeout: 60000 })
+).data;
+// Counts one finished flyer. Sends no guest details, and never gets in the guest's way.
+export const countAttendingFlyer = (slug) => PublicAPI.post(`/pre-events/public/${encodeURIComponent(slug)}/flyer/made`).catch(() => {});

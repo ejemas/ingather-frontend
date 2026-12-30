@@ -10,6 +10,7 @@ export const ADMIN_SECTIONS = [
   { key: 'waitlist', label: 'Waitlist', to: '/admin/leads', badge: 'waitlistPending' },
   { key: 'orgs', label: 'Organisations', to: '/admin/organisations' },
   { key: 'events', label: 'Events', to: '/admin/events' },
+  { key: 'payouts', label: 'Payouts', to: '/admin/payouts', badge: 'payoutsWaiting', ownerOnly: true },
   { key: 'help', label: 'Help', to: '/admin/help', badge: 'helpWaiting' },
   { key: 'broadcasts', label: 'Broadcasts', to: '/admin/broadcasts' },
   { key: 'interns', label: 'Interns', to: '/admin/interns' },

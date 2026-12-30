@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import { createPreEvent } from '../api/preEventService';
+import { getTicketStatus } from '../api/ticketService';
+import { naira, priceProblem, quantityProblem, readWholeNumber, ticketAmounts } from '../utils/ticketFees';
+import { MAX_TICKET_TIERS, MAX_TICKET_TIER_NAME } from '../utils/ticketTiers';
+import '../styles/IgTickets.css';
 import { getDashboardBootstrap, getPrograms } from '../api/programService';
 import IgDashShell, { DashIcon, DashDialog } from '../components/IgDashShell';
 import IgQuestionModal from '../components/IgQuestionModal';
@@ -156,8 +160,13 @@ function CreatePreEvent() {
     rsvpFields: INITIAL_FIELDS,
     textareaLabel: '',
     customFormSchema: [],
-    communityLinks: []
+    communityLinks: [],
+    selling: false,
+    tickets: [{ key: 1, name: 'Regular', price: '', quantity: '' }]
   });
+  // null while loading, then whether ticket sales are switched on.
+  const [ticketsOn, setTicketsOn] = useState(null);
+  const ticketKey = useRef(1);
   const [banner, setBanner] = useState({ file: null, previewUrl: '', name: '', originalSize: 0, size: 0, processing: false, error: '' });
   const [errors, setErrors] = useState({});
   const [dirty, setDirty] = useState(false);
@@ -175,6 +184,9 @@ function CreatePreEvent() {
 
   useEffect(() => {
     let alive = true;
+    getTicketStatus()
+      .then((status) => { if (alive) setTicketsOn(status?.ready === true); })
+      .catch(() => { if (alive) setTicketsOn(false); });
     getPrograms()
       .then((response) => { if (alive) setProgramOptions((response.programs || []).filter((program) => program.trackingMode === 'collect-data')); })
       .catch(() => { if (alive) setProgramOptions([]); });
@@ -237,6 +249,17 @@ function CreatePreEvent() {
     setDirty(true);
   };
 
+  /* ---------- Tickets ---------- */
+  const updateTicket = (key, field, value) => {
+    update('tickets', form.tickets.map((ticket) => (ticket.key === key ? { ...ticket, [field]: value } : ticket)));
+    setErrors((prev) => ({ ...prev, [`ticket-${key}-${field}`]: '', tickets: '' }));
+  };
+  const addTicket = () => {
+    ticketKey.current += 1;
+    update('tickets', [...form.tickets, { key: ticketKey.current, name: '', price: '', quantity: '' }]);
+  };
+  const removeTicket = (key) => update('tickets', form.tickets.filter((ticket) => ticket.key !== key));
+
   /* ---------- Community links ---------- */
   const addLink = () => {
     if (form.communityLinks.length >= MAX_COMMUNITY_LINKS) return;
@@ -297,6 +320,19 @@ function CreatePreEvent() {
         next.rsvpClosesAt = 'RSVPs can close no later than 12 hours after the event starts.';
       }
     }
+    if (form.selling) {
+      const names = new Set();
+      form.tickets.forEach((ticket) => {
+        const name = ticket.name.replace(/\s+/g, ' ').trim();
+        if (!name) next[`ticket-${ticket.key}-name`] = 'Name this ticket.';
+        else if (names.has(name.toLowerCase())) next[`ticket-${ticket.key}-name`] = 'Use a different name.';
+        names.add(name.toLowerCase());
+        const price = priceProblem(ticket.price);
+        const quantity = quantityProblem(ticket.quantity);
+        if (price) next[`ticket-${ticket.key}-price`] = price;
+        if (quantity) next[`ticket-${ticket.key}-quantity`] = quantity;
+      });
+    }
     form.communityLinks.forEach((link, index) => {
       if (!String(link.url || '').trim()) next[`link${index}`] = 'Paste the link, or remove this row.';
       else if (!isValidCommunityUrl(link.url)) next[`link${index}`] = 'Use a full link starting with https://';
@@ -306,7 +342,7 @@ function CreatePreEvent() {
   };
 
   const focusFirstError = (errs) => {
-    const order = ['title', 'eventDate', 'city', 'banner', 'textareaLabel', 'link0', 'link1', 'link2', 'rsvpClosesAt'];
+    const order = ['title', 'eventDate', 'city', 'banner', ...form.tickets.flatMap((ticket) => ['name', 'price', 'quantity'].map((field) => `ticket-${ticket.key}-${field}`)), 'tickets', 'textareaLabel', 'link0', 'link1', 'link2', 'rsvpClosesAt'];
     const first = order.find((key) => errs[key]);
     if (!first) return;
     window.setTimeout(() => {
@@ -346,11 +382,15 @@ function CreatePreEvent() {
         rsvpFieldConfig: { textareaLabel: form.textareaLabel.trim() || 'Additional Response', requiredFields: {} },
         customFormSchema: form.customFormSchema,
         communityLinks: form.communityLinks.map((link) => ({ platform: link.platform, url: link.url.trim() })),
-        banner: bannerPayload
+        banner: bannerPayload,
+        ticketing: form.selling ? {
+          selling: true,
+          tiers: form.tickets.map((ticket) => ({ name: ticket.name.trim(), price: readWholeNumber(ticket.price), quantity: readWholeNumber(ticket.quantity) }))
+        } : undefined
       });
       leavingRef.current = true;
       setDirty(false);
-      toast.success('Your RSVP page is live.');
+      toast.success(form.selling ? 'Your event page is live and tickets are on sale.' : 'Your RSVP page is live.');
       navigate(`/pre-events/${response.preEvent.id}`);
     } catch (error) {
       const data = error.response?.data || {};
@@ -358,7 +398,7 @@ function CreatePreEvent() {
       const linkMatch = data.field === 'communityLinks' ? /Community link (\d+)/i.exec(message) : null;
       const fieldKey = linkMatch
         ? `link${Number(linkMatch[1]) - 1}`
-        : { title: 'title', eventDate: 'eventDate', city: 'city', banner: 'banner', rsvpClosesAt: 'rsvpClosesAt' }[data.field];
+        : { title: 'title', eventDate: 'eventDate', city: 'city', banner: 'banner', rsvpClosesAt: 'rsvpClosesAt', tickets: 'tickets' }[data.field];
       if (fieldKey) {
         const errs = { [fieldKey]: message };
         setErrors(errs);
@@ -404,7 +444,15 @@ function CreatePreEvent() {
       communityLinks: form.communityLinks,
       churchName: boot?.church?.churchName || '',
       hostLogoUrl: boot?.church?.logoUrl || null,
-      rsvpCount: 0
+      rsvpCount: 0,
+      tickets: form.selling ? {
+        maxPerOrder: 10,
+        feePayer: 'guest',
+        tiers: form.tickets.map((ticket) => {
+          const price = readWholeNumber(ticket.price) || 0;
+          return { id: String(ticket.key), name: ticket.name.trim() || 'Your ticket', description: '', price, guestFee: ticketAmounts(price).fee, soldOut: false, available: 10, almostGone: false };
+        })
+      } : undefined
     };
   }, [form, banner.previewUrl, boot]);
 
@@ -427,14 +475,14 @@ function CreatePreEvent() {
       <div className="ig-db-page ig-cp">
         <header className="ig-cp-head">
           <Link to="/pre-events" className="ig-pd-back" onClick={(event) => { if (dirty) { event.preventDefault(); setLeaveOpen(true); } }}>{Icon.back}Pre-Events</Link>
-          <h1>Create an RSVP <span className="ig-db-title-mark">page</span></h1>
-          <p>Collect RSVPs before the doors open. Every guest gets a QR pass by email. Email is always required.</p>
+          <h1>Create an event <span className="ig-db-title-mark">page</span></h1>
+          <p>Collect RSVPs or sell tickets before the doors open. Every guest gets a QR pass by email. Email is always required.</p>
         </header>
 
         <div className="ig-cp-layout">
           <form className="ig-cp-form" onSubmit={submit} noValidate>
             {/* 1. Event details */}
-            <Step n={1} title="Event details" sub="What guests see at the top of your RSVP page" labelledBy="ig-cp-s1">
+            <Step n={1} title="Event details" sub="What guests see at the top of your page" labelledBy="ig-cp-s1">
               <div className={`ig-st-field${errors.title ? ' has-error' : ''}`}>
                 <label htmlFor="ig-cp-title">Event name</label>
                 <input id="ig-cp-title" value={form.title} onChange={(e) => update('title', e.target.value)} placeholder="e.g. Lagos Builders Summit" maxLength={255} aria-invalid={Boolean(errors.title) || undefined} aria-describedby={errors.title ? 'ig-cp-title-err' : undefined} />
@@ -498,8 +546,56 @@ function CreatePreEvent() {
                     : 'JPEG, PNG or WebP.'}</span>}
             </Step>
 
-            {/* 3. What guests fill in */}
-            <Step n={3} title="What guests fill in" sub="Tap a field to add it to your RSVP form. Added fields are required." labelledBy="ig-cp-s3">
+            {/* 3. RSVP or tickets */}
+            <Step n={3} title="How will guests join?" sub="You can add tickets later too, from the event dashboard" labelledBy="ig-cp-join">
+              <div className="ig-tk-choice" role="radiogroup" aria-labelledby="ig-cp-join">
+                <button type="button" role="radio" aria-checked={!form.selling} className={`ig-tk-option${form.selling ? '' : ' is-on'}`} onClick={() => update('selling', false)}>
+                  <span className="ig-tk-dot" aria-hidden="true" />
+                  <span><strong>Free RSVP</strong><span>Guests fill in a short form and get a QR pass.</span></span>
+                </button>
+                <button type="button" role="radio" aria-checked={form.selling} className={`ig-tk-option${form.selling ? ' is-on' : ''}`} onClick={() => update('selling', true)} disabled={ticketsOn !== true}>
+                  <span className="ig-tk-dot" aria-hidden="true" />
+                  <span><strong>Sell tickets</strong><span>{ticketsOn === false ? 'Coming very soon.' : 'Guests choose a ticket, pay online and get a QR ticket. We pay you every Monday.'}</span></span>
+                </button>
+              </div>
+              {form.selling && (
+                <div className="ig-tk-new" id="ig-cp-tickets" tabIndex={-1}>
+                  <ul>
+                    {form.tickets.map((ticket, index) => {
+                      const field = (name, label, props) => {
+                        const errorKey = `ticket-${ticket.key}-${name}`;
+                        return (
+                          <div className={`ig-st-field${errors[errorKey] ? ' has-error' : ''}`}>
+                            <label htmlFor={`ig-cp-${errorKey}`}>{label}</label>
+                            <input id={`ig-cp-${errorKey}`} value={ticket[name]} onChange={(e) => updateTicket(ticket.key, name, e.target.value)} aria-invalid={Boolean(errors[errorKey]) || undefined} autoComplete="off" {...props} />
+                            <FieldError>{errors[errorKey]}</FieldError>
+                          </div>
+                        );
+                      };
+                      const price = readWholeNumber(ticket.price);
+                      return (
+                        <li key={ticket.key}>
+                          {field('name', 'Ticket name', { placeholder: 'e.g. VIP', maxLength: MAX_TICKET_TIER_NAME })}
+                          {field('price', 'Price (₦)', { inputMode: 'numeric', placeholder: '5000' })}
+                          {field('quantity', 'How many', { inputMode: 'numeric', placeholder: '300' })}
+                          {form.tickets.length > 1
+                            ? <button type="button" className="ig-db-round-btn is-xs is-line ig-pd-danger" aria-label={`Remove ticket ${index + 1}`} onClick={() => removeTicket(ticket.key)}>{DashIcon.trash}</button>
+                            : <span />}
+                          {price > 0 && !priceProblem(ticket.price) && <span className="ig-tk-line">The guest pays {naira(ticketAmounts(price).guestPays)} and you receive {naira(price)}.</span>}
+                          {price === 0 && <span className="ig-tk-line">Guests get this ticket for free.</span>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <FieldError>{errors.tickets}</FieldError>
+                  {form.tickets.length < MAX_TICKET_TIERS && <span><button type="button" className="ig-st-pill ig-pd-pill" onClick={addTicket}>{DashIcon.plus}Add another ticket</button></span>}
+                  <span className="ig-pd-hint">After you create the page, add your bank account and choose who pays the ticket fee.</span>
+                </div>
+              )}
+            </Step>
+
+            {/* 4. What guests fill in */}
+            <Step n={4} title="What guests fill in" sub={form.selling ? 'Tap a field to add it. The buyer answers these; everyone else only needs a name.' : 'Tap a field to add it to your RSVP form. Added fields are required.'} labelledBy="ig-cp-s3">
               <div className="ig-cp-tiles">
                 <div className="ig-cp-tile is-locked">
                   <span className="ig-cp-tile-top"><strong>Email Address</strong><em>Always on</em></span>
@@ -550,11 +646,11 @@ function CreatePreEvent() {
               )}
             </Step>
 
-            {/* 4. Community links */}
+            {/* 5. Community links */}
             <Step
-              n={4}
+              n={5}
               title="Community links"
-              sub="Optional. Shown to guests after they RSVP."
+              sub={form.selling ? 'Optional. Shown to guests after they buy.' : 'Optional. Shown to guests after they RSVP.'}
               labelledBy="ig-cp-s4"
               action={linkCount < MAX_COMMUNITY_LINKS ? <button type="button" className="ig-pd-text-btn ig-cp-addlink" onClick={addLink}>{DashIcon.plus}Add link</button> : null}
             >
@@ -588,16 +684,18 @@ function CreatePreEvent() {
               )}
             </Step>
 
-            {/* 5. Publish settings */}
-            <Step n={5} title="Publish settings" sub="You can change these any time from the dashboard" labelledBy="ig-cp-s5">
-              <Switch id="ig-cp-open" checked={form.isRsvpActive} onChange={(v) => update('isRsvpActive', v)} title="RSVP page open" description={form.isRsvpActive ? 'Guests can RSVP as soon as you create the page.' : 'The page shows "RSVP closed" until you open it.'} />
+            {/* 6. Publish settings */}
+            <Step n={6} title="Publish settings" sub="You can change these any time from the dashboard" labelledBy="ig-cp-s5">
+              <Switch id="ig-cp-open" checked={form.isRsvpActive} onChange={(v) => update('isRsvpActive', v)} title={form.selling ? 'Tickets on sale' : 'RSVP page open'} description={form.selling
+                ? (form.isRsvpActive ? 'Guests can buy as soon as you create the page.' : 'Guests see the page but can\'t buy until you open sales.')
+                : (form.isRsvpActive ? 'Guests can RSVP as soon as you create the page.' : 'The page shows "RSVP closed" until you open it.')} />
               <Switch id="ig-cp-discover" checked={form.discoverEnabled} onChange={(v) => update('discoverEnabled', v)} title="Show on Discover Events" description="List this page publicly. Private links still work when this is off." />
               <Switch
                 id="ig-cp-closeEarly"
                 checked={form.closeEarly}
                 onChange={(v) => { update('closeEarly', v); setErrors((prev) => ({ ...prev, rsvpClosesAt: '' })); }}
-                title="Close RSVPs at a set time"
-                description={form.closeEarly ? 'RSVPs stop at the time you pick below.' : 'Off: RSVPs close automatically 12 hours after the event starts.'}
+                title={form.selling ? 'Stop sales at a set time' : 'Close RSVPs at a set time'}
+                description={form.closeEarly ? `${form.selling ? 'Sales' : 'RSVPs'} stop at the time you pick below.` : `Off: ${form.selling ? 'sales stop' : 'RSVPs close'} automatically 12 hours after the event starts.`}
               />
               {form.closeEarly && (
                 <div className={`ig-st-field ig-cp-closes${errors.rsvpClosesAt ? ' has-error' : ''}`}>
@@ -624,7 +722,7 @@ function CreatePreEvent() {
             <div className="ig-cp-actions">
               <button type="button" className="ig-db-btn-ghost" onClick={cancel} disabled={submitting}>Cancel</button>
               <button type="submit" className="ig-db-btn-primary" disabled={submitting || banner.processing}>
-                {submitting ? <><span className="ig-st-spinner is-inline" aria-hidden="true" />Creating…</> : 'Create RSVP page'}
+                {submitting ? <><span className="ig-st-spinner is-inline" aria-hidden="true" />Creating…</> : form.selling ? 'Create event page' : 'Create RSVP page'}
               </button>
             </div>
           </form>

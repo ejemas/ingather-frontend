@@ -148,11 +148,7 @@ function CheckinScreen({ event, collect, dataFields, textareaLabel, questions, g
   );
 }
 
-function AfterScreen({ event, collect, after, messages, colors, backgroundUrl, logoUrl, sponsors, sponsorMode, proxy }) {
-  const firstMessage = (messages[0] || '[FirstName], you are deeply loved and created for purpose.')
-    .replace(/\[FirstName\]\s*,?\s*/i, '')
-    .trim();
-  const personal = collect && after === 'personalFlyer';
+function AfterScreen({ event, collect, after, sponsors, sponsorMode, proxy }) {
   const showSponsors = after === 'sponsors' && sponsors.length > 0;
   const shownSponsors = sponsorMode === 'distribution' ? sponsors.slice(0, 1) : sponsors;
   return (
@@ -173,33 +169,7 @@ function AfterScreen({ event, collect, after, messages, colors, backgroundUrl, l
         {collect && <em>First-timer</em>}
       </div>
 
-      {personal && (
-        <>
-          <span className="ig-gp-section"><strong>Made for you</strong><span>Personal welcome flyer</span></span>
-          <div className="ig-gp-pflyer" style={{ borderColor: colors.brand }}>
-            <div className="ig-gp-pflyer-top" style={{ background: backgroundUrl ? `center / cover no-repeat url("${backgroundUrl}")` : colors.brand }}>
-              <span className="ig-gp-host">
-                {logoUrl ? <img src={logoUrl} alt="" /> : <span aria-hidden="true">{initials(event.hostName)}</span>}
-                {event.hostName || 'Your workspace'}
-              </span>
-            </div>
-            <div className="ig-gp-pflyer-body">
-              <span className="ig-gp-pflyer-kicker" style={{ color: colors.brand }}>Welcome to {event.title || 'your event'}</span>
-              <strong>{SAMPLE.firstName},</strong>
-              <span className="ig-gp-pflyer-msg">
-                {firstMessage}
-              </span>
-              <span className="ig-gp-pflyer-foot"><span>{dateLabel(event.date)}</span><span className="ig-gp-pflyer-brand">Powered by <img src="/ingather-logo.png" alt="Ingather" /></span></span>
-            </div>
-          </div>
-          <span className="ig-gp-row">
-            <span className="ig-gp-btn" style={{ background: colors.brand, color: colors.text }}>Save my flyer</span>
-            <span className="ig-gp-btn is-ghost">Post to status</span>
-          </span>
-        </>
-      )}
-
-      {!personal && after === 'eventFlyer' && event.flyerUrl && (
+      {after === 'eventFlyer' && event.flyerUrl && (
         <>
           <span className="ig-gp-section"><strong>Event flyer</strong><span>From {event.hostName || 'the host'}</span></span>
           <img className="ig-gp-flyer" src={event.flyerUrl} alt="" />
@@ -236,7 +206,7 @@ function AfterScreen({ event, collect, after, messages, colors, backgroundUrl, l
         </div>
       )}
 
-      {!personal && !(after === 'eventFlyer' && event.flyerUrl) && !showSponsors && !(collect && proxy) && (
+      {!(after === 'eventFlyer' && event.flyerUrl) && !showSponsors && !(collect && proxy) && (
         <p className="ig-gp-lead is-center">Guests see a simple "You're checked in" message.</p>
       )}
 

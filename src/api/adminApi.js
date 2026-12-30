@@ -97,6 +97,11 @@ export const adminData = {
   }),
   internRemoveFile: (id) => adminApi.post(`/interns/${id}/file/remove`),
   internFile: (id) => adminApi.get(`/interns/${id}/file`, { responseType: 'blob' }),
+  payouts: () => adminApi.get('/payouts'),
+  payoutSent: (body) => adminApi.post('/payouts', body),
+  payoutUndo: (id) => adminApi.post(`/payouts/${id}/undo`),
+  bankChange: (id, approve) => adminApi.post(`/bank-changes/${id}`, { approve }),
+  refundSent: (id, reference) => adminApi.post(`/ticket-refunds/${id}/sent`, { reference }),
   joinCheck: (token) => adminApi.get(`/join/${encodeURIComponent(token)}`),
   join: (token, password) => adminApi.post('/join', { token, password })
 };

@@ -35,7 +35,6 @@ const NO_FIELDS = FIELD_TILES.reduce((acc, [key]) => ({ ...acc, [key]: false }),
 
 const AFTER_OPTIONS = [
   ['eventFlyer', 'Event flyer', 'One image for everyone, like your event poster.'],
-  ['personalFlyer', 'Personalized flyer', "A card with each guest's first name they can save."],
   ['sponsors', 'Sponsors', 'Sponsor cards with a button guests can tap. You see the clicks.']
 ];
 
@@ -62,7 +61,6 @@ const timeOptionsWith = (value) => {
 const EMPTY_IMAGE = { file: null, previewUrl: '', name: '', originalSize: 0, size: 0, processing: false, error: '', existing: false };
 // An image already saved on the event: shown from its URL, only re-uploaded if replaced.
 const savedImage = (url, name, fallback) => (url ? { ...EMPTY_IMAGE, previewUrl: url, name: name || fallback, existing: true } : EMPTY_IMAGE);
-const DEFAULT_MESSAGE = '[FirstName], you are deeply loved and created for purpose.';
 
 const Icon = {
   back: <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 4L6 8l4 4" /></svg>,
@@ -75,7 +73,6 @@ const Icon = {
   phone: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></svg>
 };
 
-const parseMessages = (value) => String(value || '').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 const isHttpUrl = (value) => /^https?:\/\/[^\s.]+\.[^\s]+/i.test(String(value || '').trim());
 const questionTypeLabel = (type) => (type === 'text' ? 'Short text' : type === 'radio' ? 'Pick one' : 'Pick many');
 
@@ -106,28 +103,6 @@ function Step({ n, title, sub, children, labelledBy, locked = false }) {
       </div>
       {children}
     </section>
-  );
-}
-
-// An optional image (background, logo): a dashed box until chosen, then a small row.
-function SmallUpload({ id, title, hint, image, onPick, onRemove }) {
-  const inputRef = useRef(null);
-  return (
-    <div className={`ig-ce-upload${image.file || image.existing ? ' has-file' : ''}`}>
-      <input ref={inputRef} type="file" accept={IMAGE_TYPES.join(',')} className="ig-cp-file" tabIndex={-1} aria-hidden="true" onChange={(e) => { onPick(e.target.files?.[0]); e.target.value = ''; }} />
-      {image.previewUrl
-        ? <img src={image.previewUrl} alt="" className="ig-ce-upload-thumb" />
-        : <span className="ig-ce-upload-icon" aria-hidden="true">{image.processing ? <span className="ig-st-spinner is-inline ig-cp-dark-spin" /> : Icon.upload}</span>}
-      <span className="ig-ce-upload-text">
-        <strong>{title}</strong>
-        <span>{image.processing ? 'Compressing…' : image.file ? `${image.name} · ${formatFileSize(image.size)}` : image.existing ? image.name : hint}</span>
-        {image.error && <span className="ig-ce-upload-err">{image.error}</span>}
-      </span>
-      <span className="ig-ce-upload-actions">
-        <button type="button" id={id} className="ig-st-pill ig-ce-pill-sm" onClick={() => inputRef.current?.click()} disabled={image.processing}>{image.file || image.existing ? 'Change' : 'Choose'}</button>
-        {(image.file || image.existing) && <button type="button" className="ig-db-round-btn is-xs is-line ig-pd-danger" aria-label={`Remove ${title.toLowerCase()}`} onClick={onRemove}>{DashIcon.trash}</button>}
-      </span>
-    </div>
   );
 }
 
@@ -333,18 +308,12 @@ function CreateProgram() {
     strictDeviceFingerprinting: true,
     proxyCheckinEnabled: false,
     after: 'eventFlyer',
-    messages: DEFAULT_MESSAGE,
-    brandColor: '#E8590C',
-    textColor: '#FFFFFF',
-    accentColor: '#FFB86B',
     sponsorMode: 'carousel',
     sponsorExpectedAttendees: '',
     enableGifting: false,
     numberOfWinners: 1
   });
   const [flyer, setFlyer] = useState(EMPTY_IMAGE);
-  const [background, setBackground] = useState(EMPTY_IMAGE);
-  const [logo, setLogo] = useState(EMPTY_IMAGE);
   const [sponsors, setSponsors] = useState([]);
   const [errors, setErrors] = useState({});
   const [dirty, setDirty] = useState(false);
@@ -364,7 +333,6 @@ function CreateProgram() {
   const urlsRef = useRef(new Set());
 
   const collect = form.trackingMode === 'collect-data';
-  const personal = collect && form.after === 'personalFlyer';
   const split = form.sponsorMode === 'distribution';
   // Editing after guests have checked in: date, start time, check-in method and the form stay as they are.
   const locked = isEdit && editData?.locked === true;
@@ -376,7 +344,6 @@ function CreateProgram() {
   const formLocked = locked && !switchingToCollect;
   const checkinsCount = editData?.checkinsCount || 0;
   const winnersFloor = isEdit ? Math.max(1, editData?.winnersSelected || 0) : 1;
-  const personalBlocked = formLocked && !editData?.dataFields?.fullName;
 
   useEffect(() => {
     if (!localStorage.getItem('token')) navigate('/login', { replace: true });
@@ -401,8 +368,6 @@ function CreateProgram() {
     getProgramForEdit(editId)
       .then(({ program }) => {
         if (!alive) return;
-        const config = program.personalizedFlyerConfig || {};
-        const messages = Array.isArray(config.templates) && config.templates.length ? config.templates : (config.template ? [config.template] : []);
         const textareaLabel = program.dataFieldConfig?.textareaLabel;
         setEditData(program);
         setForm({
@@ -416,19 +381,13 @@ function CreateProgram() {
           customFormSchema: program.customFormSchema || [],
           strictDeviceFingerprinting: program.strictDeviceFingerprinting !== false,
           proxyCheckinEnabled: program.proxyCheckinEnabled === true,
-          after: program.flyerType === 'personalized' ? 'personalFlyer' : ((program.sponsors || []).length && !program.flyerUrl ? 'sponsors' : 'eventFlyer'),
-          messages: messages.length ? messages.join('\n') : DEFAULT_MESSAGE,
-          brandColor: (config.brandColor || '#E8590C').toUpperCase(),
-          textColor: (config.textColor || '#FFFFFF').toUpperCase(),
-          accentColor: (config.accentColor || '#FFB86B').toUpperCase(),
+          after: (program.sponsors || []).length && !program.flyerUrl ? 'sponsors' : 'eventFlyer',
           sponsorMode: program.sponsorDisplayMode === 'distribution' ? 'distribution' : 'carousel',
           sponsorExpectedAttendees: program.sponsorExpectedAttendees ? String(program.sponsorExpectedAttendees) : '',
           enableGifting: program.giftingEnabled === true,
           numberOfWinners: Math.max(1, program.totalWinners || 1, program.winnersSelected || 0)
         });
         setFlyer(savedImage(program.flyerUrl, program.flyerOriginalName, 'Current flyer'));
-        setBackground(savedImage(program.personalizedBackgroundUrl, program.personalizedBackgroundOriginalName, 'Current background'));
-        setLogo(savedImage(program.personalizedLogoUrl, program.personalizedLogoOriginalName, 'Current logo'));
         setSponsors((program.sponsors || []).map((sponsor) => ({
           clientId: sponsor.id,
           id: sponsor.id,
@@ -489,8 +448,6 @@ function CreateProgram() {
     setForm((prev) => ({
       ...prev,
       trackingMode: mode,
-      // Count only keeps no names, so the name-based flyer can't apply.
-      after: mode === 'count-only' && prev.after === 'personalFlyer' ? 'eventFlyer' : prev.after,
       dataFields: mode === 'collect-data' && !Object.values(prev.dataFields).some(Boolean)
         ? { ...prev.dataFields, fullName: true, phoneNumber: true }
         : prev.dataFields
@@ -501,23 +458,14 @@ function CreateProgram() {
 
   const toggleField = (key) => {
     if (formLocked) return;
-    if (personal && key === 'fullName') {
-      toast.info('Full Name stays on while you use the personalized flyer.');
-      return;
-    }
     setForm((prev) => ({ ...prev, dataFields: { ...prev.dataFields, [key]: !prev.dataFields[key] } }));
     clearError('dataFields');
     setDirty(true);
   };
 
   const setAfter = (key) => {
-    if (key === 'personalFlyer' && personalBlocked) return;
     setPreviewTab('after');
-    setForm((prev) => ({
-      ...prev,
-      after: key,
-      dataFields: key === 'personalFlyer' ? { ...prev.dataFields, fullName: true } : prev.dataFields
-    }));
+    setForm((prev) => ({ ...prev, after: key }));
     setDirty(true);
   };
 
@@ -605,7 +553,6 @@ function CreateProgram() {
     if (!formLocked && collect && !Object.values(form.dataFields).some(Boolean) && form.customFormSchema.length === 0) {
       next.dataFields = 'Add at least one field, or switch to Count only';
     }
-    if (personal && parseMessages(form.messages).length === 0) next.messages = 'Add at least one message for the personalized flyer';
     if (collect && form.enableGifting && !(Number(form.numberOfWinners) >= 1)) next.numberOfWinners = 'Choose at least 1 winner';
     else if (collect && form.enableGifting && Number(form.numberOfWinners) < winnersFloor) {
       next.numberOfWinners = `${winnersFloor} ${winnersFloor === 1 ? 'winner has' : 'winners have'} already been drawn, so choose at least ${winnersFloor}`;
@@ -635,11 +582,11 @@ function CreateProgram() {
     if (key.startsWith('sponsor-')) return `ig-ce-${key}`;
     return {
       programTitle: 'ig-ce-title', date: 'ig-ce-date', startTime: 'ig-ce-start', endTime: 'ig-ce-end', dataFields: 'ig-ce-fields',
-      messages: 'ig-ce-messages', sponsorExpectedAttendees: 'ig-ce-expected', sponsors: 'ig-ce-sponsors', numberOfWinners: 'ig-ce-winners',
+      sponsorExpectedAttendees: 'ig-ce-expected', sponsors: 'ig-ce-sponsors', numberOfWinners: 'ig-ce-winners',
       flyer: 'ig-ce-flyer'
     }[key];
   };
-  const ERROR_ORDER = ['programTitle', 'date', 'startTime', 'endTime', 'dataFields', 'flyer', 'messages', 'sponsorExpectedAttendees', 'sponsors', 'numberOfWinners'];
+  const ERROR_ORDER = ['programTitle', 'date', 'startTime', 'endTime', 'dataFields', 'flyer', 'sponsorExpectedAttendees', 'sponsors', 'numberOfWinners'];
   const errorList = [
     ...ERROR_ORDER.filter((key) => errors[key]),
     ...Object.keys(errors).filter((key) => key.startsWith('sponsor-') && errors[key])
@@ -651,7 +598,6 @@ function CreateProgram() {
   const goToError = (key) => {
     // Sponsor problems live in the Sponsors tab.
     if (key === 'sponsors' || key === 'sponsorExpectedAttendees' || key.startsWith('sponsor-')) setForm((prev) => ({ ...prev, after: 'sponsors' }));
-    if (key === 'messages') setForm((prev) => ({ ...prev, after: 'personalFlyer' }));
     window.setTimeout(() => {
       const el = document.getElementById(errorTarget(key));
       if (!el) return;
@@ -664,7 +610,7 @@ function CreateProgram() {
     event.preventDefault();
     if (submitting) return;
     setServerError('');
-    if (flyer.processing || background.processing || logo.processing) {
+    if (flyer.processing) {
       toast.info('One moment, an image is still compressing.');
       return;
     }
@@ -684,7 +630,6 @@ function CreateProgram() {
     setSubmitting(true);
     try {
       const asPayload = async (image) => (image.file ? { dataUrl: await fileToDataUrl(image.file), originalName: image.name, size: image.size } : null);
-      const messages = parseMessages(form.messages);
       const sponsorPayloads = await Promise.all(sponsors.map(async (sponsor) => ({
         ...(sponsor.id ? { id: sponsor.id } : {}),
         sponsorName: sponsor.sponsorName,
@@ -710,17 +655,8 @@ function CreateProgram() {
         strictDeviceFingerprinting: collect ? form.strictDeviceFingerprinting : true,
         enableGifting: collect && form.enableGifting,
         numberOfWinners: collect && form.enableGifting ? Number(form.numberOfWinners) : 0,
-        flyerType: personal ? 'personalized' : 'standard',
-        eventFlyer: personal ? null : await asPayload(flyer),
-        personalizedFlyerConfig: {
-          template: messages[0] || '',
-          templates: messages,
-          brandColor: form.brandColor,
-          textColor: form.textColor,
-          accentColor: form.accentColor
-        },
-        personalizedBackground: personal ? await asPayload(background) : null,
-        personalizedLogo: personal ? await asPayload(logo) : null,
+        flyerType: 'standard',
+        eventFlyer: await asPayload(flyer),
         sponsorDisplayMode: form.sponsorMode,
         sponsorExpectedAttendees: split && sponsors.length > 0 ? Number(form.sponsorExpectedAttendees) : null,
         sponsors: sponsorPayloads
@@ -728,8 +664,6 @@ function CreateProgram() {
       if (isEdit) {
         // Saved images not shown any more are removed from the event.
         payload.removeEventFlyer = Boolean(editData?.flyerUrl) && !flyer.previewUrl;
-        payload.removePersonalizedBackground = Boolean(editData?.personalizedBackgroundUrl) && !background.previewUrl;
-        payload.removePersonalizedLogo = Boolean(editData?.personalizedLogoUrl) && !logo.previewUrl;
         await updateProgram(editId, payload);
         leavingRef.current = true;
         setDirty(false);
@@ -808,10 +742,6 @@ function CreateProgram() {
     questions: form.customFormSchema,
     gifting: collect && form.enableGifting,
     after: form.after,
-    messages: parseMessages(form.messages),
-    colors: { brand: form.brandColor, text: form.textColor, accent: form.accentColor },
-    backgroundUrl: background.previewUrl,
-    logoUrl: logo.previewUrl,
     sponsors,
     sponsorMode: form.sponsorMode,
     proxy: form.proxyCheckinEnabled
@@ -826,7 +756,7 @@ function CreateProgram() {
 
   // Count only has no form, so its steps are renumbered.
   const afterStep = collect ? 5 : 3;
-  const afterBadge = { eventFlyer: flyer.file || flyer.existing ? 'Added' : '', personalFlyer: '', sponsors: sponsors.length ? `${sponsors.length} added` : '' };
+  const afterBadge = { eventFlyer: flyer.file || flyer.existing ? 'Added' : '', sponsors: sponsors.length ? `${sponsors.length} added` : '' };
 
   if (isEdit && loadState !== 'ready') {
     return (
@@ -935,7 +865,7 @@ function CreateProgram() {
             <div className="ig-ce-modes" role="radiogroup" aria-labelledby="ig-ce-s2">
               {[
                 ['count-only', 'Fastest', 'Count only', 'Guests scan and they are counted. No form, no names.', 'Best for large crowds and services'],
-                ['collect-data', 'Most popular', 'Collect details', 'Guests scan and fill in a short form. You get names, first-timers and more.', 'Unlocks gifting, personalized flyers and exports']
+                ['collect-data', 'Most popular', 'Collect details', 'Guests scan and fill in a short form. You get names, first-timers and more.', 'Unlocks gifting and exports']
               ].map(([value, tag, name, body, note]) => {
                 const on = form.trackingMode === value;
                 return (
@@ -958,11 +888,10 @@ function CreateProgram() {
                 <div className={`ig-cp-tiles${errors.dataFields ? ' has-error' : ''}`} id="ig-ce-fields" tabIndex={-1}>
                   {FIELD_TILES.map(([key, label, sub]) => {
                     const on = Boolean(form.dataFields[key]);
-                    const neededForFlyer = personal && key === 'fullName';
                     return (
                       <button key={key} type="button" className={`ig-cp-tile${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => toggleField(key)} disabled={formLocked}>
-                        <span className="ig-cp-tile-top"><strong>{label}</strong><em>{neededForFlyer ? 'Needed' : on ? 'Added' : 'Add'}</em></span>
-                        <span>{neededForFlyer ? 'Used on the personalized flyer.' : sub}</span>
+                        <span className="ig-cp-tile-top"><strong>{label}</strong><em>{on ? 'Added' : 'Add'}</em></span>
+                        <span>{sub}</span>
                       </button>
                     );
                   })}
@@ -1025,11 +954,10 @@ function CreateProgram() {
             <div className="ig-ce-after" role="tablist" aria-labelledby="ig-ce-s5">
               {AFTER_OPTIONS.map(([key, name, body]) => {
                 const on = form.after === key;
-                const disabled = key === 'personalFlyer' && (!collect || personalBlocked);
                 return (
-                  <button key={key} type="button" role="tab" aria-selected={on} disabled={disabled} className={`ig-ce-opt${on ? ' is-on' : ''}`} onClick={() => setAfter(key)}>
+                  <button key={key} type="button" role="tab" aria-selected={on} className={`ig-ce-opt${on ? ' is-on' : ''}`} onClick={() => setAfter(key)}>
                     <span className="ig-ce-mode-top"><strong>{name}</strong><span className="ig-ce-radio" aria-hidden="true" /></span>
-                    <span>{disabled ? (personalBlocked && collect ? "Needs Full Name on the form, which can't change now." : 'Needs Collect details, since it uses names.') : body}</span>
+                    <span>{body}</span>
                     {afterBadge[key] && <em>{afterBadge[key]}</em>}
                   </button>
                 );
@@ -1057,34 +985,9 @@ function CreateProgram() {
                   </button>
                 )}
                 <FieldError>{flyer.error || errors.flyer}</FieldError>
-                {personal === false && sponsors.length > 0 && (flyer.file || flyer.existing) && (
+                {sponsors.length > 0 && (flyer.file || flyer.existing) && (
                   <span className="ig-pd-hint ig-cp-hint">Guests see this flyer along with your sponsor cards.</span>
                 )}
-              </>
-            )}
-
-            {form.after === 'personalFlyer' && collect && (
-              <>
-                <div className="ig-ce-note">{Icon.alert}<span>Each card uses the guest's first name, so Full Name is now required on your form.</span></div>
-                <div className={`ig-st-field${errors.messages ? ' has-error' : ''}`}>
-                  <label htmlFor="ig-ce-messages">Messages</label>
-                  <textarea id="ig-ce-messages" className="ig-pd-textarea ig-cp-textarea" rows={4} value={form.messages} onChange={(e) => update('messages', e.target.value)} placeholder="[FirstName], your presence makes this room brighter." maxLength={2000} />
-                  {errors.messages
-                    ? <FieldError>{errors.messages}</FieldError>
-                    : <span className="ig-pd-hint ig-cp-hint">One message per line. We pick one at random for each guest. Use [FirstName] where their name goes.</span>}
-                </div>
-                <div className="ig-ce-colors">
-                  {[['brandColor', 'Brand'], ['textColor', 'Text'], ['accentColor', 'Accent']].map(([key, label]) => (
-                    <label key={key} className="ig-ce-color">
-                      <input type="color" value={form[key]} onChange={(e) => update(key, e.target.value.toUpperCase())} aria-label={`${label} colour`} />
-                      <span><strong>{label}</strong><span>{form[key]}</span></span>
-                    </label>
-                  ))}
-                </div>
-                <div className="ig-ce-uploads">
-                  <SmallUpload id="ig-ce-bg" title="Background image" hint="Optional. Without one, we use your colours." image={background} onPick={(file) => pickImage(file, background, setBackground)} onRemove={() => removeImage(background, setBackground)} />
-                  <SmallUpload id="ig-ce-logo" title="Your logo" hint="Optional. Shown on the card guests download." image={logo} onPick={(file) => pickImage(file, logo, setLogo)} onRemove={() => removeImage(logo, setLogo)} />
-                </div>
               </>
             )}
 

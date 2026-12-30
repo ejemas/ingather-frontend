@@ -4,7 +4,6 @@ import { LEGAL_DETAILS, PRIVACY_SECTIONS, TERMS_SECTIONS, hasDetail } from '../c
 import '../styles/IgWaitlist.css';
 import '../styles/IgLegal.css';
 
-const INVITE_ONLY_MODE = process.env.REACT_APP_INVITE_ONLY_MODE !== 'false';
 
 const DOCS = {
   privacy: { path: '/privacy', tab: 'Privacy Policy', titleStart: 'Privacy', titleBox: 'Policy', lead: 'What information Ingather collects, why, who sees it and how to ask us to change or delete it.', sections: PRIVACY_SECTIONS },
@@ -114,7 +113,7 @@ function LegalPage({ doc = 'privacy' }) {
                 <Link to="/#faq">FAQs</Link>
                 <Link to="/login">Log in</Link>
               </div>
-              <Link to={INVITE_ONLY_MODE ? '/waitlist' : '/register'} className="ig-wl-login">{INVITE_ONLY_MODE ? 'Join Waitlist' : 'Get started'}</Link>
+              <Link to="/register" className="ig-wl-login">Get Started</Link>
             </nav>
           </div>
 

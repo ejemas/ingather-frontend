@@ -8,13 +8,11 @@ import { DEFAULT_EVENT_TEMPLATE, EVENT_TEMPLATE_STORAGE_KEY, getEventTemplate } 
 import {
   AccountLayout,
   CheckIcon,
-  LockIcon,
   PasswordInput,
   PasswordStrength,
   passwordProblem
 } from '../components/AccountLayout';
 
-const INVITE_ONLY_MODE = process.env.REACT_APP_INVITE_ONLY_MODE !== 'false';
 const LOGO_MAX_SIDE = 512;
 const LOGO_MAX_BYTES = 240 * 1024;
 
@@ -97,8 +95,9 @@ function Register() {
   const [logoError, setLogoError] = useState('');
   const [inviteStatus, setInviteStatus] = useState(inviteToken ? 'loading' : 'missing');
   const [inviteLead, setInviteLead] = useState(null);
-  const [inviteError, setInviteError] = useState('');
-  const inviteUnlocked = !INVITE_ONLY_MODE || inviteStatus === 'valid';
+  // Sign-up is open to everyone. An invite link from the waitlist days still fills in the form;
+  // an old or used one is simply ignored.
+  const inviteUnlocked = inviteStatus !== 'loading';
   const hasValidInvite = inviteStatus === 'valid';
 
   useEffect(() => {
@@ -117,12 +116,10 @@ function Register() {
       if (!inviteToken) {
         setInviteStatus('missing');
         setInviteLead(null);
-        setInviteError('');
         return;
       }
 
       setInviteStatus('loading');
-      setInviteError('');
 
       try {
         const response = await validateInvite(inviteToken);
@@ -141,7 +138,6 @@ function Register() {
         if (!isMounted) return;
         setInviteStatus('invalid');
         setInviteLead(null);
-        setInviteError(error.response?.data?.error || 'This invite link is invalid or has expired.');
       }
     };
 
@@ -216,7 +212,7 @@ function Register() {
         ...formData,
         logoDataUrl: logoDataUrl || undefined,
         organizationType: signupIntent === 'church' ? 'church' : undefined,
-        inviteToken: inviteToken || undefined
+        inviteToken: hasValidInvite ? inviteToken : undefined
       });
 
       if (response?.emailSent === false) {
@@ -254,46 +250,6 @@ function Register() {
 
   const fieldClass = (name) => `ig-wl-field ${errors[name] ? 'has-error' : ''}`;
 
-  /* Invite link missing, expired or already used */
-  if (INVITE_ONLY_MODE && (inviteStatus === 'invalid' || inviteStatus === 'missing')) {
-    const missing = inviteStatus === 'missing';
-    return (
-      <AccountLayout
-        pillTag="Invite-only"
-        pillText="Access opens in phases"
-        titleStart={missing ? 'You need an' : "This link didn't"}
-        titleBox={missing ? 'invite' : 'work'}
-        lead={missing
-          ? 'Ingather is currently invite-only. Join the waitlist and we will email your invite.'
-          : 'Ingather is currently invite-only, and this invite link is no longer valid.'}
-        photo="/landing/cta.jpg"
-        photoAlt="Guests mingling at an evening event under string lights"
-        chip="Private rollout"
-        panelTitle="We are opening access in phases."
-        panelText="So every team gets a smooth first event on Ingather."
-        navLabel="Join Waitlist"
-        navTo="/waitlist"
-      >
-        <div className="ig-wl-card ig-acct-state" role="status">
-          <span className="ig-acct-state-icon"><LockIcon /></span>
-          <h2>{missing ? 'Ingather is invite-only for now' : 'This invite link has expired'}</h2>
-          <p>
-            {missing
-              ? 'Create your workspace from the invite link in your email. No invite yet? Join the waitlist and we will send one when your spot opens.'
-              : 'Invite links last 14 days and work once. If you already created your workspace, log in. Otherwise, join the waitlist again and we will send a fresh invite.'}
-          </p>
-          {!missing && inviteError && inviteError !== 'This invite link is invalid or has expired.' && (
-            <p className="ig-acct-code-note">{inviteError}</p>
-          )}
-          <div className="ig-acct-state-ctas">
-            <Link to="/waitlist" className="ig-acct-btn-primary">Join the Waitlist</Link>
-            <Link to="/login" className="ig-acct-btn-light">Log in</Link>
-          </div>
-        </div>
-      </AccountLayout>
-    );
-  }
-
   const workspaceWord = (template.organization.workspaceLabel || 'Workspace').toLowerCase();
 
   return (
@@ -305,7 +261,7 @@ function Register() {
       lead="Add your organization details and choose a password. You can change most of this later in Settings."
       photo="/landing/gathering.jpg"
       photoAlt="Guests in traditional attire seated under a decorated canopy at an outdoor gathering"
-      chip="Private rollout access"
+      chip="Free to start"
       panelTitle="Give your organization a cleaner way to welcome people."
       panelText="RSVP pages, QR check-in and live attendance, ready for your first event."
       tall
@@ -317,7 +273,7 @@ function Register() {
         </div>
       ) : (
         <form className="ig-wl-card ig-wl-form" onSubmit={handleSubmit} noValidate>
-          {hasValidInvite && INVITE_ONLY_MODE && (
+          {hasValidInvite && (
             <div className="ig-acct-invite-ok" role="status">
               <span className="ig-acct-invite-ok-icon"><CheckIcon /></span>
               <span>
@@ -452,6 +408,7 @@ function Register() {
               </>
             ) : 'Create workspace'}
           </button>
+          <p className="ig-wl-already">By creating a workspace you agree to our <Link to="/terms">Terms</Link> and <Link to="/privacy">Privacy Policy</Link>.</p>
           <p className="ig-wl-already">Already have an account? <Link to="/login">Log in</Link></p>
         </form>
       )}

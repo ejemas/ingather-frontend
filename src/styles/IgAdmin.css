@@ -772,3 +772,42 @@
   .ig-ad-in-main-btns > button { flex: 1; }
   .ig-ad-in-danger { justify-content: center; }
 }
+
+/* ---------- Payouts (Dec 2026) ---------- */
+.ig-ad-po-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.ig-ad-po-stat { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; background: #FFFFFF; border: 1px solid var(--ad-line); border-radius: 18px; min-width: 0; }
+.ig-ad-po-stat span { font-size: 13px; color: var(--ad-muted); }
+.ig-ad-po-stat strong { font-size: 26px; font-weight: 700; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
+.ig-ad-po-stat.is-peach { background: #FFF8F3; border-color: #FAD4BB; }
+.ig-ad-po-stat.is-green strong { color: var(--ad-green); }
+.ig-ad-po { display: flex; flex-direction: column; gap: 6px; padding: 20px; }
+.ig-ad-po h2 { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+.ig-ad-po-list { display: flex; flex-direction: column; margin-top: 8px; border: 1px solid var(--ad-line); border-radius: 14px; overflow: hidden; }
+.ig-ad-po-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.5fr) 120px minmax(110px, auto); gap: 16px; align-items: center; padding: 14px 16px; font-size: 14px; }
+.ig-ad-po-row.is-change { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(200px, auto); }
+.ig-ad-po-row + .ig-ad-po-row { border-top: 1px solid var(--ad-line); }
+.ig-ad-po-who, .ig-ad-po-bank { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.ig-ad-po-who strong { font-weight: 600; }
+.ig-ad-po-who span, .ig-ad-po-bank span { font-size: 13px; line-height: 1.45; color: var(--ad-muted); }
+.ig-ad-po-bank span:first-child { color: var(--ad-ink); }
+.ig-ad-po-bank .ig-ad-po-warn, .ig-ad-po-warn { color: #9A3412; font-weight: 500; }
+.ig-ad-po-amount { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ig-ad-po-do { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ig-ad-po-steps { margin: 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 18px; font-size: 14px; }
+.ig-ad-po-steps li::marker { font-weight: 700; }
+.ig-ad-po-steps dl { margin: 10px 0 8px; border: 1px solid var(--ad-line); border-radius: 14px; background: var(--ad-soft); }
+.ig-ad-po-steps dl > div { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 8px 6px 14px; }
+.ig-ad-po-steps dl > div + div { border-top: 1px solid var(--ad-line); }
+.ig-ad-po-steps dt { flex: 0 0 116px; font-size: 13px; color: var(--ad-muted); }
+.ig-ad-po-steps dd { flex: 1; margin: 0; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ig-ad-in-dates.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0 8px; }
+@media (max-width: 1100px) { .ig-ad-po-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .ig-ad-po-row, .ig-ad-po-row.is-change { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 14px; }
+  .ig-ad-po-who { grid-column: 1; grid-row: 1; }
+  .ig-ad-po-amount { grid-column: 2; grid-row: 1; align-self: start; }
+  .ig-ad-po-bank, .ig-ad-po-do { grid-column: 1 / -1; }
+  .ig-ad-po-do { justify-content: flex-start; }
+  .ig-ad-po-stat { padding: 14px; }
+  .ig-ad-po-stat strong { font-size: 20px; }
+}

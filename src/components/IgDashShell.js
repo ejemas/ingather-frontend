@@ -23,6 +23,7 @@ export const DashIcon = {
   preEvents: <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="13" rx="2" /><path d="M3 8h14M7 12l2 2 4-5" /></svg>,
   events: <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2" /><path d="M3 8h14M7 4v4M13 4v4" /></svg>,
   cities: <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 18s5-4.6 5-9a5 5 0 00-10 0c0 4.4 5 9 5 9z" /><circle cx="10" cy="9" r="1.8" /></svg>,
+  billing: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6.5 15h4" /></svg>,
   settings: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" /></svg>,
   help: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17h.01" /></svg>,
   bell: <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 2a5 5 0 015 5c0 4 2 5 2 5H3s2-1 2-5a5 5 0 015-5z" /><path d="M8.5 17a1.5 1.5 0 003 0" /></svg>,
@@ -130,6 +131,8 @@ const NAV_ITEMS = [
   { key: 'events', to: '/programs', icon: 'events', label: (t) => t?.event?.all || 'All Events', count: 'events' },
   // Cities (Nov 2026): shown once the server supports it; hidden while HQ is managing a city.
   { key: 'cities', to: '/cities', icon: 'cities', label: () => 'Cities', cities: true },
+  // Plans & billing (Dec 2026): hidden while HQ is managing a city.
+  { key: 'billing', to: '/billing', icon: 'billing', label: () => 'Plans & billing', ownAccountOnly: true },
   { key: 'settings', to: '/settings', icon: 'settings', label: () => 'Settings', ownAccountOnly: true }
 ];
 
@@ -276,16 +279,11 @@ function IgDashShell({ active, crumb, church, counts = {}, unreadCount = 0, live
               <Link to={`/program/${live.id}`}>Go to event</Link>
             </div>
           )}
+          {/* Notifications open from the bell in the top bar (Dec 2026: removed here to keep the sidebar clear). */}
           {!managing && (
-            <>
-              <Link to="/help" className={`ig-db-foot-link${active === 'help' ? ' is-on' : ''}`} aria-current={active === 'help' ? 'page' : undefined} title={collapsed ? 'Help' : undefined}>
-                {DashIcon.help}<span className="ig-db-nav-label">Help</span>
-              </Link>
-              <Link to="/settings?tab=notifications" className="ig-db-foot-link" title={collapsed ? 'Notifications' : undefined}>
-                {DashIcon.bell}<span className="ig-db-nav-label">Notifications</span>
-                {unreadBadge && <span className="ig-db-badge">{unreadBadge}</span>}
-              </Link>
-            </>
+            <Link to="/help" className={`ig-db-foot-link${active === 'help' ? ' is-on' : ''}`} aria-current={active === 'help' ? 'page' : undefined} title={collapsed ? 'Help' : undefined}>
+              {DashIcon.help}<span className="ig-db-nav-label">Help</span>
+            </Link>
           )}
           <Link to={managing ? '/dashboard' : '/settings'} className="ig-db-account-card" title={collapsed ? church?.name : undefined}>
             <WorkspaceMark church={church} />

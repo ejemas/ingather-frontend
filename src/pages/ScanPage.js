@@ -71,78 +71,10 @@ const isValidHttpUrl = (value) => {
   }
 };
 
-const getPersonalizedMessageTemplates = (config = {}) => {
-  const fromArray = Array.isArray(config.templates)
-    ? config.templates.map(message => String(message || '').trim()).filter(Boolean)
-    : [];
-
-  if (fromArray.length > 0) return fromArray;
-
-  return String(config.template || '')
-    .split(/\r?\n/)
-    .map(message => message.trim())
-    .filter(Boolean);
-};
-
-const pickPersonalizedTemplate = (config = {}) => {
-  const templates = getPersonalizedMessageTemplates(config);
-  if (templates.length === 0) return '[FirstName], you are welcome and deeply valued.';
-  return templates[Math.floor(Math.random() * templates.length)];
-};
-
-const isPersonalizedFlyer = (programData) => (
-  programData?.flyerType === 'personalized'
-    && getPersonalizedMessageTemplates(programData?.personalizedFlyerConfig).length > 0
-);
-
 const getFirstName = (fullName) => {
   const firstName = String(fullName || '').trim().split(/\s+/)[0];
   return firstName || 'Friend';
 };
-
-const escapeRegExp = (value) => String(value || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-const personalizeTemplate = (template, firstName) => (
-  String(template || '[FirstName], you are welcome and deeply valued.')
-    .replace(/\[FirstName\]/gi, firstName)
-);
-
-const loadCanvasImage = (src) => new Promise((resolve, reject) => {
-  if (!src) return resolve(null);
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onload = () => resolve(img);
-  img.onerror = reject;
-  img.src = src;
-});
-
-const wrapWordsToCanvasLines = (ctx, words, maxWidth) => {
-  const lines = [];
-  let line = '';
-
-  words.forEach((word) => {
-    const testLine = line ? `${line} ${word}` : word;
-    if (ctx.measureText(testLine).width > maxWidth && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = testLine;
-    }
-  });
-
-  if (line) lines.push(line);
-  return lines;
-};
-
-const canvasToPngBlob = (canvas) => new Promise((resolve, reject) => {
-  canvas.toBlob((blob) => {
-    if (blob) {
-      resolve(blob);
-    } else {
-      reject(new Error('Unable to create flyer image.'));
-    }
-  }, 'image/png');
-});
 
 const sanitizeDownloadPart = (value, fallback = 'ingather') => {
   const cleaned = String(value || fallback)
@@ -153,10 +85,6 @@ const sanitizeDownloadPart = (value, fallback = 'ingather') => {
 
   return cleaned || fallback;
 };
-
-const createPersonalizedFlyerFileName = (firstName, eventTitle) => (
-  `${sanitizeDownloadPart(firstName, 'friend')}-${sanitizeDownloadPart(eventTitle, 'event')}-ingather-flyer.png`
-);
 
 /* ---------------- Guest check-in screens (redesign, Nov 2026) ---------------- */
 
@@ -426,228 +354,6 @@ const copyLinkWithToast = async (url, toast) => {
   }
 };
 
-const roundedRectPath = (ctx, x, y, w, h, r) => {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-};
-
-const drawCoverImage = (ctx, img, x, y, w, h) => {
-  const ratio = Math.max(w / img.width, h / img.height);
-  const dw = img.width * ratio;
-  const dh = img.height * ratio;
-  ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
-};
-
-const fitFont = (ctx, text, maxWidth, weight, size, minSize) => {
-  let fontSize = size;
-  ctx.font = `${weight} ${fontSize}px Inter, Arial, sans-serif`;
-  while (ctx.measureText(text).width > maxWidth && fontSize > minSize) {
-    fontSize -= 2;
-    ctx.font = `${weight} ${fontSize}px Inter, Arial, sans-serif`;
-  }
-  return fontSize;
-};
-
-const getPersonalFlyerParts = (programData, attendeeName, personalizedMessage, fallbackTemplate) => {
-  const config = programData?.personalizedFlyerConfig || {};
-  const firstName = getFirstName(attendeeName);
-  const message = personalizeTemplate(personalizedMessage || fallbackTemplate, firstName);
-  const rest = message.replace(new RegExp(`^${escapeRegExp(firstName)}[,\\s-]*`, 'i'), '').trim() || message;
-  const textColor = /^#?[0-9a-f]{6}$/i.test(String(config.textColor || '')) ? config.textColor : '#FFFFFF';
-  return {
-    firstName,
-    message,
-    rest,
-    brand: /^#?[0-9a-f]{6}$/i.test(String(config.brandColor || '')) ? config.brandColor : '#E8590C',
-    buttonText: textColor,
-    background: programData?.personalizedBackgroundUrl || '',
-    logo: config.logoUrl || programData?.personalizedLogoUrl || programData?.churchLogo || '',
-    host: programData?.churchName || 'Ingather',
-    title: programData?.title || 'our event',
-    date: weekdayShortDate(programData?.date)
-  };
-};
-
-// Draws the guest's welcome flyer as a 1080 x 1350 picture (a good size for WhatsApp status).
-const drawPersonalFlyer = async (parts) => {
-  const W = 1080;
-  const H = 1350;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  try { if (document.fonts?.ready) await document.fonts.ready; } catch (error) { /* fonts are optional */ }
-
-  const [background, logo, ingatherLogo] = await Promise.all([
-    loadCanvasImage(parts.background).catch(() => null),
-    loadCanvasImage(parts.logo).catch(() => null),
-    loadCanvasImage('/ingather-logo.png').catch(() => null)
-  ]);
-
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(0, 0, W, H);
-
-  // Top: the organizer's picture, or their brand colour.
-  const topH = 560;
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, W, topH);
-  ctx.clip();
-  ctx.fillStyle = parts.brand;
-  ctx.fillRect(0, 0, W, topH);
-  if (background) {
-    drawCoverImage(ctx, background, 0, 0, W, topH);
-    const shade = ctx.createLinearGradient(0, 0, 0, topH);
-    shade.addColorStop(0, 'rgba(0, 0, 0, 0.28)');
-    shade.addColorStop(0.45, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = shade;
-    ctx.fillRect(0, 0, W, topH);
-  }
-  ctx.restore();
-
-  // Host chip.
-  ctx.font = '600 32px Inter, Arial, sans-serif';
-  const hostText = parts.host.length > 34 ? `${parts.host.slice(0, 33)}…` : parts.host;
-  const chipW = Math.min(W - 96, 58 + 22 + ctx.measureText(hostText).width + 30);
-  roundedRectPath(ctx, 48, 48, chipW, 72, 36);
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fill();
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(48 + 36, 84, 26, 0, Math.PI * 2);
-  ctx.fillStyle = '#111111';
-  ctx.fill();
-  if (logo) {
-    ctx.clip();
-    drawCoverImage(ctx, logo, 48 + 10, 58, 52, 52);
-  } else {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 20px Inter, Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(guestInitials(parts.host), 48 + 36, 85);
-  }
-  ctx.restore();
-  ctx.fillStyle = '#111111';
-  ctx.font = '600 32px Inter, Arial, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(hostText, 48 + 80, 85);
-
-  // Ticket tear line.
-  ctx.strokeStyle = parts.brand;
-  ctx.lineWidth = 6;
-  ctx.setLineDash([22, 14]);
-  ctx.beginPath();
-  ctx.moveTo(0, topH + 3);
-  ctx.lineTo(W, topH + 3);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  const left = 80;
-  const maxW = W - left * 2;
-  ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left';
-
-  ctx.fillStyle = parts.brand;
-  fitFont(ctx, `Welcome to ${parts.title}`, maxW, '600', 38, 26);
-  ctx.fillText(`Welcome to ${parts.title}`, left, topH + 104);
-
-  ctx.fillStyle = '#111111';
-  fitFont(ctx, `${parts.firstName},`, maxW, '800', 120, 72);
-  ctx.fillText(`${parts.firstName},`, left, topH + 238);
-
-  ctx.fillStyle = '#3F3F3F';
-  let messageSize = 56;
-  let lines = [];
-  do {
-    ctx.font = `600 ${messageSize}px Inter, Arial, sans-serif`;
-    lines = wrapWordsToCanvasLines(ctx, parts.rest.split(/\s+/).filter(Boolean), maxW);
-    if (lines.length <= 4) break;
-    messageSize -= 4;
-  } while (messageSize > 36);
-  lines.slice(0, 5).forEach((line, index) => {
-    ctx.fillText(line, left, topH + 330 + index * Math.round(messageSize * 1.24));
-  });
-
-  // Footer: date and "Powered by Ingather".
-  ctx.fillStyle = '#ECECEA';
-  ctx.fillRect(left, H - 140, maxW, 3);
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#6B6B6B';
-  ctx.font = '500 32px Inter, Arial, sans-serif';
-  ctx.fillText(parts.date || parts.title, left, H - 72);
-  const logoH = 40;
-  const logoW = ingatherLogo ? (ingatherLogo.width / ingatherLogo.height) * logoH : 0;
-  const right = W - left;
-  if (ingatherLogo) ctx.drawImage(ingatherLogo, right - logoW, H - 72 - logoH / 2, logoW, logoH);
-  ctx.textAlign = 'right';
-  ctx.fillText(ingatherLogo ? 'Powered by' : 'Powered by Ingather', right - logoW - (ingatherLogo ? 14 : 0), H - 72);
-
-  // Brand frame.
-  ctx.strokeStyle = parts.brand;
-  ctx.lineWidth = 12;
-  ctx.strokeRect(6, 6, W - 12, H - 12);
-
-  return canvas;
-};
-
-function usePersonalFlyer(programData, attendeeName, personalizedMessage, enabled) {
-  const fallbackRef = useRef('');
-  if (!fallbackRef.current) {
-    const config = programData?.personalizedFlyerConfig || {};
-    fallbackRef.current = pickPersonalizedTemplate({ template: config.template, templates: config.templates });
-  }
-  const parts = enabled ? getPersonalFlyerParts(programData, attendeeName, personalizedMessage, fallbackRef.current) : null;
-  const key = parts ? JSON.stringify(parts) : '';
-  const [state, setState] = useState({ key: '', url: '', blob: null, failed: false });
-
-  useEffect(() => {
-    if (!key) return undefined;
-    let alive = true;
-    const flyerParts = JSON.parse(key);
-    drawPersonalFlyer(flyerParts)
-      .then((canvas) => canvasToPngBlob(canvas))
-      .then((blob) => {
-        if (!alive) return;
-        setState((prev) => {
-          if (prev.url) URL.revokeObjectURL(prev.url);
-          return { key, url: URL.createObjectURL(blob), blob, failed: false };
-        });
-      })
-      .catch(() => { if (alive) setState({ key, url: '', blob: null, failed: true }); });
-    return () => { alive = false; };
-  }, [key]);
-
-  return { parts, ...state, ready: state.key === key && Boolean(state.blob) };
-}
-
-function PersonalFlyerPreview({ parts }) {
-  // Shown while the picture is being drawn, and if a phone can't draw it.
-  return (
-    <div className="ig-gs-pflyer" style={{ borderColor: parts.brand }}>
-      <div className="ig-gs-pflyer-top" style={{ background: parts.background && isSafeGuestImage(parts.background) ? `center / cover no-repeat url("${parts.background}")` : parts.brand }}>
-        <GuestHostChip name={parts.host} logo={parts.logo} />
-      </div>
-      <div className="ig-gs-pflyer-body" style={{ borderTopColor: parts.brand }}>
-        <span className="ig-gs-pflyer-kicker" style={{ color: parts.brand }}>Welcome to {parts.title}</span>
-        <strong>{parts.firstName},</strong>
-        <span className="ig-gs-pflyer-msg">{parts.rest}</span>
-        <span className="ig-gs-pflyer-foot"><span>{parts.date}</span><span className="ig-gs-pflyer-brand">Powered by <img src="/ingather-logo.png" alt="Ingather" /></span></span>
-      </div>
-    </div>
-  );
-}
-
 function FullScreenViewer({ title, subtitle, onClose, children }) {
   const closeRef = useRef(null);
   // Keep the latest close handler without re-running this effect: re-running it on every
@@ -699,51 +405,6 @@ function ShareWithFriend({ shareUrl, title, toast }) {
         <button type="button" onClick={() => copyLinkWithToast(shareUrl, toast)}>{ViewerIcon.link}Copy link</button>
       </div>
     </div>
-  );
-}
-
-function PersonalFlyerSection({ programData, programId, attendeeName, personalizedMessage, toast, standalone = false }) {
-  const flyer = usePersonalFlyer(programData, attendeeName, personalizedMessage, true);
-  const [open, setOpen] = useState(false);
-  const { parts } = flyer;
-  const shareUrl = getEventDetailsUrl(programId || programData.id);
-  const fileName = createPersonalizedFlyerFileName(parts.firstName, parts.title);
-
-  const save = () => {
-    if (flyer.blob) downloadBlobFile(flyer.blob, fileName);
-    else toast?.error('Your flyer is still being made. Try again in a moment.');
-  };
-  const share = () => shareWithFallback({
-    file: flyer.blob ? new File([flyer.blob], fileName, { type: 'image/png' }) : null,
-    title: 'My welcome flyer',
-    text: `${parts.message} - ${parts.title}`,
-    url: shareUrl,
-    toast
-  });
-
-  const picture = flyer.url
-    ? <img className="ig-gs-pflyer-img" src={flyer.url} alt={`Welcome flyer for ${parts.firstName}`} />
-    : <PersonalFlyerPreview parts={parts} />;
-
-  return (
-    <section className="ig-gs-after" aria-label="Your welcome flyer">
-      <div className="ig-gs-section-head"><strong>Made for you</strong><span>{standalone ? 'Welcome flyer' : 'Personal welcome flyer'}</span></div>
-      <button type="button" className="ig-gs-pflyer-open" onClick={() => setOpen(true)} aria-label="Open your welcome flyer">{picture}</button>
-      <div className="ig-gs-row">
-        <button type="button" className="ig-gs-btn" style={{ background: parts.brand, color: parts.buttonText }} onClick={save} disabled={!flyer.blob}>{ViewerIcon.download}{flyer.blob ? 'Save my flyer' : 'Making your flyer…'}</button>
-        <button type="button" className="ig-gs-btn is-ghost" onClick={share}>{ViewerIcon.share}Post to status</button>
-      </div>
-      {open && (
-        <FullScreenViewer title="Your welcome flyer" subtitle={`Made for you by ${parts.host}`} onClose={() => setOpen(false)}>
-          <div className="ig-gs-viewer-figure">{picture}</div>
-          <div className="ig-gs-row">
-            <button type="button" className="ig-gs-btn" onClick={save} disabled={!flyer.blob}>{ViewerIcon.download}Save image</button>
-            <button type="button" className="ig-gs-btn is-light" onClick={share}>{ViewerIcon.share}Share</button>
-          </div>
-          <ShareWithFriend shareUrl={shareUrl} title={parts.title} toast={toast} />
-        </FullScreenViewer>
-      )}
-    </section>
   );
 }
 
@@ -927,7 +588,6 @@ function ScanPage() {
   const [fastTrackError, setFastTrackError] = useState('');
   const [submittingFastTrack, setSubmittingFastTrack] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [personalizedMessage, setPersonalizedMessage] = useState('');
   const [sponsorPlacement, setSponsorPlacement] = useState(null);
   const [showProxyPrompt, setShowProxyPrompt] = useState(false);
   const [showProxyForm, setShowProxyForm] = useState(false);
@@ -1036,7 +696,6 @@ function ScanPage() {
     scanSessionTokenRef.current = '';
     checkedInRef.current = false;
     try {
-      setPersonalizedMessage('');
       const [fingerprint, programData] = await Promise.all([
         getDeviceFingerprint(),
         // On a slow connection, try again by itself before showing "We couldn't reach Ingather".
@@ -1349,7 +1008,6 @@ function ScanPage() {
 
       setFormData(attendeeFormData);
       setSponsorPlacement(response.sponsorPlacement || sponsorPlacement);
-      setPersonalizedMessage(response.personalizedMessage || '');
       checkedInRef.current = true;
       setShowFastTrackLookup(false);
       continueAfterMainCheckIn(attendeeFormData, response);
@@ -1496,7 +1154,6 @@ function ScanPage() {
       // Submit only the form data (scan was already recorded)
       const response = await submitFormData(programId, fingerprint, formData, scanSessionTokenRef.current, scanSessionIdRef.current);
       setSponsorPlacement(response.sponsorPlacement || sponsorPlacement);
-      setPersonalizedMessage(response.personalizedMessage || '');
       console.log('Form submitted successfully:', response);
 
       checkedInRef.current = true;
@@ -1888,7 +1545,6 @@ function ScanPage() {
     const firstName = formData.fullName ? getFirstName(formData.fullName) : '';
     const isWinner = result === 'winner' || result === 'first-timer-winner';
     const isFirstTimer = result === 'first-timer-winner' || result === 'first-timer-message';
-    const personal = isPersonalizedFlyer(programData);
     const timeText = clockLabel(checkedInAt);
 
     return (
@@ -1925,10 +1581,7 @@ function ScanPage() {
         {result === 'no-win' && <p className="ig-gs-soft-note">{template.scan.noWin}</p>}
         {result === 'first-timer-message' && <p className="ig-gs-soft-note">Welcome! We're glad you came. Please stay after the {eventWord} so the team can say hello.</p>}
 
-        {personal && (
-          <PersonalFlyerSection programData={programData} programId={programId} attendeeName={formData.fullName} personalizedMessage={personalizedMessage} toast={toast} />
-        )}
-        {!personal && <EventFlyerSection programData={programData} programId={programId} toast={toast} />}
+        <EventFlyerSection programData={programData} programId={programId} toast={toast} />
         <SponsorsSection placement={sponsorPlacement} onSponsorClick={handleSponsorClick} />
       </AfterShell>
     );

@@ -4,7 +4,6 @@ import { getDiscoverPreEvents } from '../api/preEventService';
 import '../styles/IgWaitlist.css';
 import '../styles/IgDiscover.css';
 
-const INVITE_ONLY_MODE = process.env.REACT_APP_INVITE_ONLY_MODE !== 'false';
 const PAGE_SIZE = 12;
 
 const toDate = (value) => {
@@ -161,8 +160,8 @@ function DiscoverPage() {
     setSearchParams(new URLSearchParams(), { replace: true });
   };
 
-  const hostLabel = INVITE_ONLY_MODE ? 'Join the Waitlist' : 'Get started';
-  const hostPath = INVITE_ONLY_MODE ? '/waitlist' : '/register';
+  const hostLabel = 'Get Started';
+  const hostPath = '/register';
   const filtered = Boolean(query || city);
   const cityLabel = city.toLowerCase() === 'online' ? 'online' : `in ${city}`;
   const heading = query

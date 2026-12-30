@@ -31,7 +31,6 @@ const Check = ({ size = 14, color = 'currentColor', width = 2.6 }) => (
   </svg>
 );
 
-const INVITE_ONLY_MODE = process.env.REACT_APP_INVITE_ONLY_MODE !== 'false';
 const PHOTO_ALT = 'Professionals listening to a keynote at a business summit';
 
 function Login() {
@@ -84,13 +83,7 @@ function Login() {
     window.location.href = `/register?type=${intent}`;
   };
 
-  const openSignup = () => {
-    if (INVITE_ONLY_MODE) {
-      navigate('/waitlist');
-      return;
-    }
-    setShowSignupIntent(true);
-  };
+  const openSignup = () => setShowSignupIntent(true);
 
   const validateForm = () => {
     const newErrors = {};
@@ -161,8 +154,6 @@ function Login() {
     }
   };
 
-  const signupLabel = INVITE_ONLY_MODE ? 'Join the Waitlist' : 'Create an account';
-
   return (
     <div className="ig-wl ig-login">
       <div className="ig-wl-frame">
@@ -179,7 +170,7 @@ function Login() {
                 <Link to="/#faq">FAQs</Link>
               </div>
               <button type="button" className="ig-wl-login ig-login-navcta" onClick={openSignup}>
-                {INVITE_ONLY_MODE ? 'Join Waitlist' : 'Start Free'}
+                Get Started
               </button>
             </nav>
           </div>
@@ -269,10 +260,7 @@ function Login() {
                 </button>
 
                 <div className="ig-login-divider" aria-hidden="true"><span />New to Ingather?<span /></div>
-                <button type="button" className="ig-login-secondary" onClick={openSignup}>{signupLabel}</button>
-                {INVITE_ONLY_MODE && (
-                  <p className="ig-login-hint">Got an invite email? Use the link inside it to create your account.</p>
-                )}
+                <button type="button" className="ig-login-secondary" onClick={openSignup}>Create an account</button>
               </form>
             </div>
 

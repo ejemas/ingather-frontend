@@ -685,7 +685,7 @@ export const downloadPreEventPdf = async ({ preEvent, orgName, rows, listRows, l
   if (tierNames.length || rows.some((r) => r.ticketTier)) blocks.push({ title: 'Ticket Types', total, rows: countBy(rows, (r) => r.ticketTier || 'No ticket type') });
   if (rows.some((r) => r.attendanceMode)) blocks.push({ title: 'Attendance', kind: 'split', total, rows: countBy(rows, (r) => attendanceName(r.attendanceMode) || 'Not said') });
   if (rows.some((r) => r.sex)) blocks.push({ title: 'Gender', kind: 'split', total, rows: countBy(rows, (r) => r.sex || 'Not said') });
-  const joined = countBy(rows, (r) => SOURCE_NAMES[r.registrationSource] || 'RSVP page');
+  const joined = countBy(rows, (r) => (r.ticketPrice != null ? 'Bought online' : SOURCE_NAMES[r.registrationSource] || 'RSVP page'));
   blocks.push({ title: 'How Guests Joined', total, rows: joined, emptyText: 'No RSVPs yet' });
   y = drawBlocks(doc, kit, blocks, y);
 
@@ -843,7 +843,7 @@ export const HQ_COLUMNS = [
   { header: 'Gender', value: (r) => r.sex },
   { header: 'Ticket type', value: (r) => r.ticketTier },
   { header: 'Attendance', value: (r) => attendanceName(r.attendanceMode) },
-  { header: 'Joined via', value: (r) => SOURCE_NAMES[r.registrationSource] || 'RSVP page' },
+  { header: 'Joined via', value: (r) => (r.ticketPrice != null ? 'Bought online' : SOURCE_NAMES[r.registrationSource] || 'RSVP page') },
   { header: 'RSVP date', value: (r) => exportDateTime(r.createdAt) },
   { header: 'Status', value: (r) => guestStatus(r) }
 ];

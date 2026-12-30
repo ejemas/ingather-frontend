@@ -20,6 +20,11 @@ import IgImportModal from '../components/IgImportModal';
 import IgCityPickerCard from '../components/IgCityPickerCard';
 import IgUnsavedNote from '../components/IgUnsavedNote';
 import IgExportModal from '../components/IgExportModal';
+import IgEventPlan from '../components/IgEventPlan';
+import IgFlyerSetup from '../components/IgFlyerSetup';
+import IgTicketSetup from '../components/IgTicketSetup';
+import { getTicketSetup, saveTicketSettings } from '../api/ticketService';
+import { hasPrice, naira, priceProblem, quantityProblem, readWholeNumber, ticketAmounts } from '../utils/ticketFees';
 import { attendanceName, buildCsv, downloadCsv, downloadPreEventPdf, estimatePages, exportDateTime, guestStatus, safeFileName, SOURCE_NAMES } from '../utils/rsvpExport';
 import { useToast } from '../components/Toast';
 import { useEventTemplate } from '../context/EventTemplateContext';
@@ -78,6 +83,8 @@ const FIELD_PLACEHOLDERS = {
   age: 'Age'
 };
 
+// Guests who came from a ticket order show that instead of "RSVP page".
+const sourceLabel = (rsvp) => (rsvp.ticketPrice != null ? 'Bought online' : SOURCE_LABELS[rsvp.registrationSource] || 'RSVP page');
 const SOURCE_LABELS = { public: 'RSVP page', import: 'Uploaded', manual: 'Added by hand' };
 
 const usesQrEmailQuota = (rsvp) => rsvp?.registrationSource !== 'public';
@@ -539,7 +546,7 @@ function GuestDetails({ rsvp, preEvent, customFormSchema, onClose, ticketTiers =
   if (rsvp.attendanceMode) rows.push(['Attending', rsvp.attendanceMode === 'virtual' ? 'Online' : 'In person']);
   (customFormSchema || []).forEach((field) => rows.push([field.label, formatCustomAnswer(rsvp.customAnswers?.[field.id])]));
   rows.push(['Registered', formatShort(rsvp.createdAt)]);
-  rows.push(['Came from', SOURCE_LABELS[rsvp.registrationSource] || 'RSVP page']);
+  rows.push(['Came from', sourceLabel(rsvp)]);
   if (rsvp.checkedInAt) rows.push(['Checked in', formatShort(rsvp.checkedInAt)]);
   const currentTier = findTier(ticketTiers, rsvp.ticketTier);
   const showTicket = ticketTiers.length > 0 || Boolean(rsvp.ticketTier);
@@ -588,7 +595,13 @@ function GuestDetails({ rsvp, preEvent, customFormSchema, onClose, ticketTiers =
 
 /* ---------------- Ticket types ---------------- */
 
-function TicketTierModal({ tier, tiers, busy, onClose, onSave }) {
+// ticketing: { feePayer, sold, needsPrice } when ticket sales are available on this account; otherwise null.
+function TicketTierModal({ tier, tiers, busy, onClose, onSave, ticketing = null }) {
+  const [price, setPrice] = useState(hasPrice(tier) ? String(tier.price) : '');
+  const [quantity, setQuantity] = useState(tier?.quantity ? String(tier.quantity) : '');
+  const [description, setDescription] = useState(tier?.description || '');
+  const [onSale, setOnSale] = useState(tier?.onSale !== false);
+  const [saleErrors, setSaleErrors] = useState({});
   const [name, setName] = useState(tier?.name || '');
   const [color, setColor] = useState(tier?.color || TICKET_TIER_COLOR_KEYS[(tiers?.length || 0) % TICKET_TIER_COLOR_KEYS.length]);
   const [note, setNote] = useState(tier?.note || '');
@@ -611,7 +624,18 @@ function TicketTierModal({ tier, tiers, busy, onClose, onSave }) {
     if (!clean) { setError('Give the ticket type a name.'); return; }
     const clash = (tiers || []).find((item) => item.id !== tier?.id && item.name.toLowerCase() === clean.toLowerCase());
     if (clash) { setError(`You already have a ticket type called "${clash.name}".`); return; }
-    onSave({ name: clean, color, note: note.replace(/\s+/g, ' ').trim() });
+    const data = { name: clean, color, note: note.replace(/\s+/g, ' ').trim() };
+    if (ticketing) {
+      if (price.trim() || ticketing.needsPrice) {
+        const problems = { price: priceProblem(price), quantity: quantityProblem(quantity) };
+        if (!problems.quantity && readWholeNumber(quantity) < (ticketing.sold || 0)) problems.quantity = `You've already sold ${ticketing.sold}.`;
+        if (problems.price || problems.quantity) { setSaleErrors(problems); return; }
+        Object.assign(data, { price: readWholeNumber(price), quantity: readWholeNumber(quantity), description: description.replace(/\s+/g, ' ').trim(), onSale });
+      } else if (hasPrice(tier)) {
+        data.price = null;
+      }
+    }
+    onSave(data);
   };
 
   return (
@@ -629,6 +653,41 @@ function TicketTierModal({ tier, tiers, busy, onClose, onSave }) {
           <input id="ig-tier-name" ref={nameRef} value={name} onChange={(event) => { setName(event.target.value); setError(''); }} placeholder="VIP" maxLength={MAX_TICKET_TIER_NAME} disabled={busy} />
           {error && <span className="ig-st-error">{error}</span>}
         </div>
+        {ticketing && (
+          <>
+            <div className="ig-tk-pair">
+              <div className={`ig-st-field${saleErrors.price ? ' has-error' : ''}`}>
+                <label htmlFor="ig-tier-price">Price (₦)</label>
+                <input id="ig-tier-price" inputMode="numeric" value={price} onChange={(event) => { setPrice(event.target.value); setSaleErrors({}); }} placeholder="5000" disabled={busy} />
+                {saleErrors.price && <span className="ig-st-error">{saleErrors.price}</span>}
+              </div>
+              <div className={`ig-st-field${saleErrors.quantity ? ' has-error' : ''}`}>
+                <label htmlFor="ig-tier-quantity">How many</label>
+                <input id="ig-tier-quantity" inputMode="numeric" value={quantity} onChange={(event) => { setQuantity(event.target.value); setSaleErrors({}); }} placeholder="300" disabled={busy} />
+                {saleErrors.quantity && <span className="ig-st-error">{saleErrors.quantity}</span>}
+              </div>
+            </div>
+            <span className="ig-pd-hint" aria-live="polite">{!price.trim()
+              ? 'Leave the price empty if you don\'t sell this type online. Use 0 for a free ticket.'
+              : priceProblem(price) ? '' : readWholeNumber(price) === 0
+                ? 'Guests get this ticket for free.'
+                : `The guest pays ${naira(ticketAmounts(readWholeNumber(price), ticketing.feePayer).guestPays)} and you receive ${naira(ticketAmounts(readWholeNumber(price), ticketing.feePayer).organiserGets)}.`}</span>
+            {price.trim() && (
+              <>
+                <div className="ig-st-field">
+                  <label htmlFor="ig-tier-desc">What guests see<em> (optional)</em></label>
+                  <input id="ig-tier-desc" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Front rows, refreshments included" maxLength={140} disabled={busy} />
+                </div>
+                {hasPrice(tier) && (
+                  <button type="button" role="switch" aria-checked={onSale} className={`ig-pd-toggle${onSale ? ' is-on' : ''}`} onClick={() => setOnSale((value) => !value)} disabled={busy}>
+                    <span><strong>On sale</strong><span>{onSale ? 'Guests can choose this ticket.' : 'Hidden from guests. Tickets already bought still work.'}</span></span>
+                    <span className={`ig-db-switch${onSale ? ' is-on' : ''}`}><span /></span>
+                  </button>
+                )}
+              </>
+            )}
+          </>
+        )}
         <fieldset className="ig-pd-fieldset">
           <legend>Colour</legend>
           <div className="ig-pd-swatches" role="radiogroup" aria-label="Colour">
@@ -673,6 +732,7 @@ function TicketTierModal({ tier, tiers, busy, onClose, onSave }) {
 function PreEventDetail() {
   const { id } = useParams();
   const toast = useToast();
+  const [upgradeRequest, setUpgradeRequest] = useState(0);
   // Stable handle so the data loader never re-runs just because the toast helper changed.
   const toastRef = useRef(toast);
   toastRef.current = toast;
@@ -722,6 +782,15 @@ function PreEventDetail() {
   const [tierDelete, setTierDelete] = useState(null);
   const [tierMoveTo, setTierMoveTo] = useState('');
   const [settingTier, setSettingTier] = useState(false);
+  // Ticket sales (null until loaded, or when they are not available): prices sold, fee, bank account.
+  const [ticketSetup, setTicketSetup] = useState(null);
+  const loadTicketSetup = useCallback(async () => {
+    try {
+      const setup = await getTicketSetup(id);
+      setTicketSetup(setup?.ready ? setup : null);
+    } catch (error) { /* the page works without it */ }
+  }, [id]);
+  useEffect(() => { loadTicketSetup(); }, [loadTicketSetup]);
   const [addDetail, setAddDetail] = useState('');
   const [copied, setCopied] = useState(false);
   // Banner change: a local preview shows straight away while the new image uploads.
@@ -1138,7 +1207,14 @@ function PreEventDetail() {
         setRsvps((prev) => prev.map((rsvp) => (String(rsvp.ticketTier || '').toLowerCase() === oldKey ? { ...rsvp, ticketTier: data.name } : rsvp)));
         if (tierFilter === oldKey) setTierFilter(data.name.toLowerCase());
       }
+      const startSelling = Boolean(tierModal?.thenSell) && data.price !== undefined;
       setTierModal(null);
+      if (startSelling) {
+        setTicketSetup(await saveTicketSettings(preEvent.id, { selling: true }));
+        toast.success(`${data.name} is on sale`);
+        return;
+      }
+      loadTicketSetup();
       toast.success(editing ? 'Ticket type saved' : `${data.name} added`);
     } catch (error) {
       toast.error(error.response?.data?.error || 'Could not save the ticket type. Try again.');
@@ -1161,6 +1237,7 @@ function PreEventDetail() {
       setRsvps((prev) => prev.map((rsvp) => (String(rsvp.ticketTier || '').toLowerCase() === oldKey ? { ...rsvp, ticketTier: target ? target.name : '' } : rsvp)));
       if (tierFilter === oldKey) setTierFilter('');
       setTierDelete(null);
+      loadTicketSetup();
       toast.success(target ? `${removed.name} removed. Its guests are now ${target.name}.` : `${removed.name} removed`);
     } catch (error) {
       toast.error(error.response?.data?.error || 'Could not remove the ticket type. Try again.');
@@ -1304,7 +1381,7 @@ function PreEventDetail() {
       }
     }));
     if (rsvps.some((rsvp) => rsvp.attendanceMode)) cols.push({ header: 'Attendance', value: (r) => attendanceName(r.attendanceMode) });
-    cols.push({ header: 'Joined via', value: (r) => SOURCE_NAMES[r.registrationSource] || 'RSVP page' });
+    cols.push({ header: 'Joined via', value: (r) => (r.ticketPrice != null ? 'Bought online' : SOURCE_NAMES[r.registrationSource] || 'RSVP page') });
     cols.push({ header: 'RSVP date', value: (r) => exportDateTime(r.createdAt) });
     cols.push({ header: 'Status', value: (r) => guestStatus(r) });
     return cols;
@@ -1339,6 +1416,26 @@ function PreEventDetail() {
       setExporting(false);
     }
   };
+
+  const selling = ticketSetup?.selling === true;
+  const hasFreeTickets = selling && ticketSetup.tiers.some((tier) => tier.price === 0);
+  const unpaidGuests = rsvps.filter((rsvp) => !rsvp.ticketPrice).length;
+
+  const ticketSection = ticketSetup && (
+    <IgTicketSetup
+      preEventId={id}
+      setup={ticketSetup}
+      onSetup={setTicketSetup}
+      tiers={ticketTiers}
+      tierCounts={tierCounts}
+      maxed={ticketTiers.length >= MAX_TICKET_TIERS}
+      busy={tierBusy}
+      onAdd={({ thenSell = false }) => setTierModal({ tier: null, thenSell })}
+      onEdit={(tier) => setTierModal({ tier })}
+      onRemove={openDeleteTier}
+      onMoveUp={moveTierUp}
+    />
+  );
 
   const qrButton = (rsvp) => {
     const state = qrState(rsvp);
@@ -1375,19 +1472,19 @@ function PreEventDetail() {
               <span className={`ig-pd-state${preEvent.isRsvpActive && !rsvpEnded ? '' : ' is-paused'}`}>
                 <span aria-hidden="true" />
                 {rsvpEnded
-                  ? (isPast ? 'Event ended, RSVPs closed' : 'RSVPs closed')
-                  : preEvent.isRsvpActive ? 'RSVP open' : 'Paused, not taking RSVPs'}
+                  ? selling ? 'Ticket sales closed' : (isPast ? 'Event ended, RSVPs closed' : 'RSVPs closed')
+                  : selling ? (preEvent.isRsvpActive ? 'Tickets on sale' : 'Sales paused') : preEvent.isRsvpActive ? 'RSVP open' : 'Paused, not taking RSVPs'}
               </span>
             </h1>
             <div className="ig-pd-linkbox">
               <span title={preEvent.publicUrl}>{shortLink(preEvent.publicUrl)}</span>
-              <button type="button" onClick={copyLink}>{Icon.copy}{copied ? 'Copied' : 'Copy RSVP Link'}</button>
+              <button type="button" onClick={copyLink}>{Icon.copy}{copied ? 'Copied' : selling ? 'Copy Event Link' : 'Copy RSVP Link'}</button>
             </div>
             <div className="ig-pd-hero-actions">
               <a href={`/rsvp/${preEvent.slug}`} target="_blank" rel="noreferrer" className="ig-st-pill ig-pd-pill">{Icon.external}Open Public Page</a>
               {!rsvpEnded && (
                 <button type="button" className="ig-st-pill ig-pd-pill" onClick={togglePause} disabled={pausing}>
-                  {pausing ? 'Saving…' : preEvent.isRsvpActive ? 'Pause RSVPs' : 'Reopen RSVPs'}
+                  {pausing ? 'Saving…' : selling ? (preEvent.isRsvpActive ? 'Pause sales' : 'Resume sales') : preEvent.isRsvpActive ? 'Pause RSVPs' : 'Reopen RSVPs'}
                 </button>
               )}
             </div>
@@ -1396,7 +1493,7 @@ function PreEventDetail() {
             {bannerUpload.previewUrl || banner
               ? <img src={bannerUpload.previewUrl || banner} alt="" />
               : <span className="ig-pe-media-icon" aria-hidden="true">{Icon.ticket}</span>}
-            <span className="ig-pd-banner-tag">Shown on your RSVP page</span>
+            <span className="ig-pd-banner-tag">{selling ? 'Shown on your event page' : 'Shown on your RSVP page'}</span>
             <input
               ref={bannerInputRef}
               type="file"
@@ -1415,7 +1512,7 @@ function PreEventDetail() {
           </div>
         </section>
 
-        {rsvpEnded && (
+        {rsvpEnded && !selling && (
           <div className="ig-pd-paused" role="status">
             <span className="ig-pd-paused-icon">{Icon.lock}</span>
             <span className="ig-pd-paused-text">
@@ -1435,24 +1532,24 @@ function PreEventDetail() {
           <div className="ig-pd-paused" role="status">
             <span className="ig-pd-paused-icon">{Icon.pause}</span>
             <span className="ig-pd-paused-text">
-              <strong>RSVPs are paused</strong>
-              <span>Your link still opens, but guests see "RSVP closed" and can't register. Everyone who already RSVP'd keeps their QR pass.</span>
+              <strong>{selling ? 'Ticket sales are paused' : 'RSVPs are paused'}</strong>
+              <span>{selling ? 'Your link still opens, but guests can\'t buy. Tickets already bought still work.' : 'Your link still opens, but guests see "RSVP closed" and can\'t register. Everyone who already RSVP\'d keeps their QR pass.'}</span>
             </span>
-            <button type="button" className="ig-pd-paused-btn" onClick={togglePause} disabled={pausing}>{pausing ? 'Saving…' : 'Reopen RSVPs'}</button>
+            <button type="button" className="ig-pd-paused-btn" onClick={togglePause} disabled={pausing}>{pausing ? 'Saving…' : selling ? 'Resume sales' : 'Reopen RSVPs'}</button>
           </div>
         )}
 
         {/* ---------- Stats ---------- */}
         <div className={`ig-pd-stats${showAttendanceModeStats ? '' : ' is-three'}`}>
           <article className="ig-db-stat is-dark">
-            <div className="ig-db-stat-head"><span>Total RSVPs</span></div>
-            <strong>{formatNumber(analytics.totalRsvps)}</strong>
-            <span className="ig-db-stat-sub">Secured a spot before check-in</span>
+            <div className="ig-db-stat-head"><span>{selling ? 'Tickets sold' : 'Total RSVPs'}</span></div>
+            <strong>{formatNumber(selling ? ticketSetup.totals.sold : analytics.totalRsvps)}</strong>
+            <span className="ig-db-stat-sub">{selling ? `of ${formatNumber(ticketSetup.totals.available)} available` : 'Secured a spot before check-in'}</span>
           </article>
           <article className="ig-db-stat">
-            <div className="ig-db-stat-head"><span>Today</span></div>
-            <strong>{analytics.todayRsvps > 0 ? '+' : ''}{formatNumber(analytics.todayRsvps)}</strong>
-            <span className="ig-db-stat-sub">New RSVPs since midnight</span>
+            <div className="ig-db-stat-head"><span>{selling ? 'Ticket sales' : 'Today'}</span></div>
+            <strong>{selling ? naira(ticketSetup.totals.sales) : <>{analytics.todayRsvps > 0 ? '+' : ''}{formatNumber(analytics.todayRsvps)}</>}</strong>
+            <span className="ig-db-stat-sub">{selling ? (ticketSetup.totals.refunded > 0 ? `${plural(ticketSetup.totals.refunded, 'ticket', 'tickets')} refunded` : 'Before payouts') : 'New RSVPs since midnight'}</span>
           </article>
           <article className="ig-db-stat">
             <div className="ig-db-stat-head"><span>Checked in</span></div>
@@ -1478,6 +1575,13 @@ function PreEventDetail() {
             </>
           )}
         </div>
+
+        {/* ---------- Plan: guest limit and Upgrade (Dec 2026) ---------- */}
+        {/* Paid tickets have no guest limit, so the plan only matters for free tickets and guests added by hand. */}
+        {(!selling || hasFreeTickets || unpaidGuests > 0 || upgradeRequest > 0) && (
+          <IgEventPlan preEventId={id} used={selling ? unpaidGuests : analytics.totalRsvps} openRequest={upgradeRequest} />
+        )}
+        {selling && ticketSection}
 
         {/* ---------- Event details (saved with Save Settings) ---------- */}
         <section className="ig-db-card ig-pd-eventinfo" aria-labelledby="ig-pd-eventinfo-title">
@@ -1658,8 +1762,12 @@ function PreEventDetail() {
           </section>
         </div>
 
+        {/* ---------- "I'll be attending" flyer (Dec 2026) ---------- */}
+        <IgFlyerSetup preEventId={id} eventTitle={preEvent.title} onUpgrade={() => setUpgradeRequest((n) => n + 1)} />
+
         {/* ---------- Ticket types ---------- */}
-        <section className="ig-db-card ig-pd-tiers" aria-labelledby="ig-pd-tiers-title">
+        {!selling && ticketSection}
+        {!ticketSection && <section className="ig-db-card ig-pd-tiers" aria-labelledby="ig-pd-tiers-title">
           <div className="ig-pd-tiers-head">
             <span className="ig-db-card-title">
               <strong id="ig-pd-tiers-title">Ticket types</strong>
@@ -1698,13 +1806,13 @@ function PreEventDetail() {
               })}
             </ul>
           )}
-        </section>
+        </section>}
 
         {/* ---------- Attendees ---------- */}
         <section className="ig-db-card ig-pd-people" aria-labelledby="ig-pd-people-title">
           <div className="ig-pd-people-head">
             <span className="ig-db-card-title">
-              <strong id="ig-pd-people-title">RSVP Attendees</strong>
+              <strong id="ig-pd-people-title">{selling ? 'Guests' : 'RSVP Attendees'}</strong>
               <span>{rsvps.length === 0 ? 'No guests yet' : `${plural(rsvps.length, 'person', 'people')}${checkedInCount > 0 ? ` · ${formatNumber(checkedInCount)} checked in` : ''}`}</span>
             </span>
             <div className="ig-pd-people-tools">
@@ -1824,7 +1932,7 @@ function PreEventDetail() {
                           <td>
                             <button type="button" className="ig-pd-person" onClick={() => setGuest(rsvp)}>
                               <span className="ig-pd-avatar">{initialsOf(rsvp.fullName || rsvp.emailAddress)}</span>
-                              <span><strong>{rsvp.fullName || '-'}</strong><span>{SOURCE_LABELS[rsvp.registrationSource] || 'RSVP page'}</span></span>
+                              <span><strong>{rsvp.fullName || '-'}</strong><span>{sourceLabel(rsvp)}</span></span>
                             </button>
                           </td>
                           <td>{rsvp.emailAddress}</td>
@@ -1863,7 +1971,7 @@ function PreEventDetail() {
                       </div>
                       <div className="ig-pd-card-foot">
                         <span className={`ig-pd-qr is-${state}`}><span aria-hidden="true" />{qrLabel[state]}</span>
-                        <span className="ig-pd-card-source">{state === 'in' && rsvp.checkedInAt ? formatCheckedIn(rsvp.checkedInAt, isEventDay) : SOURCE_LABELS[rsvp.registrationSource] || 'RSVP page'}</span>
+                        <span className="ig-pd-card-source">{state === 'in' && rsvp.checkedInAt ? formatCheckedIn(rsvp.checkedInAt, isEventDay) : sourceLabel(rsvp)}</span>
                         {qrButton(rsvp)}
                       </div>
                     </li>
@@ -1959,6 +2067,11 @@ function PreEventDetail() {
           tier={tierModal.tier}
           tiers={ticketTiers}
           busy={tierBusy}
+          ticketing={ticketSetup ? {
+            feePayer: ticketSetup.feePayer,
+            sold: ticketSetup.tiers.find((tier) => tier.id === tierModal.tier?.id)?.sold || 0,
+            needsPrice: Boolean(tierModal.thenSell) || Boolean(ticketSetup.tiers.find((tier) => tier.id === tierModal.tier?.id)?.sold)
+          } : null}
           onClose={() => { if (!tierBusy) setTierModal(null); }}
           onSave={saveTier}
         />

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { verifyOtp, resendOtp } from '../api/authService';
+import { completeLogin } from '../utils/authSession';
 import { AccountLayout, CodeInput, MailIcon, Notice } from '../components/AccountLayout';
 
 const OTP_LENGTH = 6;
@@ -52,10 +53,11 @@ function VerifyEmail() {
 
     try {
       const response = await verifyOtp(email, otpCode);
-      setSuccess(response.message || 'Email verified successfully!');
+      setSuccess(response.token ? 'Email verified. Opening your dashboard...' : 'Email verified successfully!');
       setTimeout(() => {
-        navigate('/login', { state: { verified: true } });
-      }, 1500);
+        if (response.token) completeLogin(response);
+        else navigate('/login', { state: { verified: true } });
+      }, 900);
     } catch (err) {
       setError(err.response?.data?.error || 'Verification failed. Please try again.');
     } finally {
