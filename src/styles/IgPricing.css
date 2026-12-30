@@ -1,0 +1,123 @@
+/* Pricing page (Jan 2027). Sits on the landing page's styles (.ig-lp). */
+.ig-pr h1, .ig-pr h2, .ig-pr h3, .ig-pr dl, .ig-pr dd,
+.ig-pr-hero p, .ig-pr-fee p, .ig-pr-sec p { margin: 0; }
+.ig-pr a:focus-visible, .ig-pr button:focus-visible, .ig-pr summary:focus-visible { outline: 3px solid var(--ig-orange); outline-offset: 2px; }
+
+.ig-pr-hero { padding: 88px var(--ig-padx) 40px; display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; }
+.ig-pr-hero h1 { max-width: 760px; font-weight: 600; font-size: 60px; line-height: 1.1; letter-spacing: -0.045em; color: #1A1A1A; }
+.ig-pr-hero p { max-width: 520px; font-size: 16px; color: var(--ig-soft); }
+
+/* Ticket fee calculator */
+.ig-pr-fee { padding: 24px var(--ig-padx) 88px; }
+.ig-pr-calc {
+  position: relative;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: #FFFFFF;
+  border: 1px solid #E7E7E5;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 24px 48px -36px rgba(60, 30, 5, 0.35);
+}
+.ig-pr-calc-form { padding: 36px 36px 176px; display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.ig-pr-calc-form h2 { font-weight: 600; font-size: 26px; line-height: 1.2; letter-spacing: -0.03em; color: var(--ig-ink); }
+.ig-pr-calc-form h2 + p { margin-top: 8px; color: var(--ig-soft); }
+.ig-pr-calc-form p strong { font-weight: 600; color: var(--ig-ink); }
+.ig-pr-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ig-pr-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.ig-pr-field label, .ig-pr-label { margin: 0; font-size: 13px; font-weight: 600; color: var(--ig-ink); }
+.ig-pr-input { display: flex; align-items: center; gap: 6px; min-height: 50px; padding: 0 14px; background: #FFFFFF; border: 1px solid #DCDCD9; border-radius: 12px; }
+.ig-pr-input:focus-within { border-color: var(--ig-orange); box-shadow: 0 0 0 3px rgba(232, 89, 12, 0.12); }
+.ig-pr-input > span { font-size: 17px; color: var(--ig-muted); }
+.ig-pr-input > input { flex: 1; min-width: 0; width: 100%; min-height: 46px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font: inherit; font-size: 17px; font-weight: 600; color: var(--ig-ink); }
+.ig-pr-input > input:focus { outline: none; box-shadow: none; }
+.ig-pr-problem { font-size: 13px; color: #B3261E; }
+.ig-pr-problem:empty { display: none; }
+.ig-pr-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #F4F4F3; border: 1px solid var(--ig-line); border-radius: 999px; }
+.ig-pr .ig-pr-switch button { min-height: 44px; padding: 0 10px; background: transparent; border: 0; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ig-text); cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease; }
+.ig-pr .ig-pr-switch button[aria-pressed="true"] { background: var(--ig-ink); color: #FFFFFF; }
+.ig-pr-hint { font-size: 13px; color: var(--ig-muted); }
+.ig-pr-calc-sum { padding: 36px 36px 176px; background: #FFF8F3; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ig-pr-calc-sum dl { display: flex; flex-direction: column; gap: 14px; }
+.ig-pr-calc-sum dl > div { display: flex; justify-content: space-between; gap: 16px; }
+.ig-pr-calc-sum dt { font-weight: 400; color: var(--ig-text); }
+.ig-pr-calc-sum dd { font-weight: 600; color: var(--ig-ink); font-variant-numeric: tabular-nums; }
+.ig-pr-calc-sum dd.is-included { color: #1B7A43; }
+.ig-pr-calc-sum .is-total dd { font-weight: 700; }
+.ig-pr-calc-sum dl > div:not(.is-total) + .is-total { padding-top: 14px; border-top: 1px solid var(--ig-peach-line); }
+.ig-pr-total { margin-top: auto; padding: 18px 20px; background: #FFFFFF; border: 1px solid var(--ig-peach-line); border-radius: 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ig-pr-total span { font-size: 13px; color: var(--ig-soft); }
+.ig-pr-total strong { font-size: clamp(24px, 3vw, 38px); line-height: 1.2; font-weight: 700; letter-spacing: -0.045em; color: var(--ig-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ig-pr-mark { position: absolute; left: 28px; right: 28px; bottom: 0; height: 146px; overflow: hidden; pointer-events: none; opacity: 0.34; -webkit-mask-image: linear-gradient(#000 10%, rgba(0, 0, 0, 0.12)); mask-image: linear-gradient(#000 10%, rgba(0, 0, 0, 0.12)); }
+.ig-pr-mark img { display: block; width: 100%; height: auto; }
+.ig-pr-facts { margin-top: 28px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 32px; }
+.ig-pr-facts p { font-size: 14px; color: var(--ig-soft); }
+.ig-pr-facts strong { display: block; font-weight: 600; color: var(--ig-ink); }
+
+/* Plans */
+.ig-pr-sec { padding: 96px var(--ig-padx); border-top: 1px solid var(--ig-line); }
+.ig-pr-head { display: flex; flex-direction: column; gap: 12px; }
+.ig-pr-head p { max-width: 470px; color: var(--ig-soft); }
+.ig-pr-plans { margin-top: 52px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.ig-pr-card { position: relative; min-width: 0; padding: 34px 18px 18px; background: #FFF1E8; border-radius: 16px; display: flex; flex-direction: column; color: var(--ig-text); }
+.ig-pr-card.is-hot { background: #C84B07; color: #FFFFFF; }
+.ig-pr-card.is-plain { background: transparent; }
+.ig-pr-badge { position: absolute; top: -13px; left: 50%; transform: translateX(-50%); padding: 0 12px; background: #FFFFFF; border: 1px solid #C84B07; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 24px; color: #A63D05; white-space: nowrap; }
+.ig-pr-card-head { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ig-pr-card h3 { font-size: 15px; font-weight: 600; line-height: 1.5; letter-spacing: 0; color: #B54205; }
+.ig-pr-price { margin-top: 10px; font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -0.045em; color: var(--ig-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ig-pr-per { min-height: 20px; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--ig-ink); }
+.ig-pr-card-head p { margin-top: 14px; max-width: 260px; min-height: 44px; font-size: 14px; line-height: 22px; text-wrap: balance; }
+.ig-pr-card ul { flex: 1; margin: 26px 0 28px; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.4; }
+.ig-pr-card li { min-height: 56px; padding: 8px 0; border-top: 1px solid #F3D9C8; display: flex; align-items: center; }
+.ig-pr-card li strong { font-weight: 700; }
+.ig-pr-card li.is-off { color: #6B6156; }
+.ig-pr .ig-pr-btn { display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 0 8px; background: transparent; border: 1px solid var(--ig-ink); border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ig-ink); text-decoration: none; text-align: center; cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease; }
+.ig-pr-btn:active { transform: scale(0.98); }
+.ig-pr-card.is-hot h3, .ig-pr-card.is-hot .ig-pr-price, .ig-pr-card.is-hot .ig-pr-per { color: #FFFFFF; }
+.ig-pr-card.is-hot li { border-color: rgba(255, 255, 255, 0.32); }
+.ig-pr .is-hot .ig-pr-btn { background: #FFFFFF; border-color: #FFFFFF; }
+.ig-pr-card.is-plain h3 { color: var(--ig-ink); }
+.ig-pr-card.is-plain .ig-pr-price { font-size: 24px; }
+.ig-pr-card.is-plain li { border-color: #E3E1DE; }
+.ig-pr .is-plain .ig-pr-btn { background: var(--ig-ink); color: #FFFFFF; }
+@media (hover: hover) {
+  .ig-pr .ig-pr-btn:hover { background: var(--ig-ink); color: #FFFFFF; }
+  .ig-pr .is-hot .ig-pr-btn:hover { background: #FFF1E8; color: var(--ig-ink); }
+  .ig-pr .is-plain .ig-pr-btn:hover { background: #2A2A2A; }
+}
+.ig-pr .ig-pr-every { max-width: 620px; margin: 32px auto 0; font-size: 14px; text-align: center; color: var(--ig-soft); }
+
+/* Several cities */
+.ig-pr-hq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 44px 56px; }
+.ig-pr-hq-side { display: flex; flex-direction: column; align-items: flex-start; gap: 28px; }
+.ig-pr-hq-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ig-pr-hq-plans li { min-height: 46px; }
+.ig-pr-stepper { align-self: flex-start; display: flex; align-items: center; gap: 4px; padding: 4px; background: #FFFFFF; border: 1px solid #DCDCD9; border-radius: 999px; }
+.ig-pr-stepper button { width: 44px; height: 44px; padding: 0; background: #F4F4F3; border: 0; border-radius: 999px; font: inherit; font-size: 20px; line-height: 1; color: var(--ig-ink); cursor: pointer; }
+.ig-pr-stepper button:disabled { color: #9A9A97; cursor: default; }
+.ig-pr-stepper span { width: 56px; text-align: center; font-size: 17px; font-weight: 600; color: var(--ig-ink); font-variant-numeric: tabular-nums; }
+
+.ig-pr .ig-lp-foot-cols a.is-here { color: var(--ig-orange-deep); font-weight: 600; }
+
+@media (max-width: 1080px) {
+  .ig-pr-plans { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 28px 12px; }
+  .ig-pr-hq { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .ig-pr-hero { padding: 56px var(--ig-padx) 32px; }
+  .ig-pr-hero h1 { font-size: 42px; }
+  .ig-pr-fee { padding: 8px var(--ig-padx) 64px; }
+  .ig-pr-calc { grid-template-columns: minmax(0, 1fr); }
+  .ig-pr-calc-form { padding: 24px 20px; }
+  .ig-pr-calc-sum { padding: 24px 20px 84px; }
+  .ig-pr-total strong { font-size: 34px; }
+  .ig-pr-mark { left: 14px; right: 14px; height: calc((100vw - 64px) * 0.155); }
+  .ig-pr-facts { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .ig-pr-sec { padding: 64px var(--ig-padx); }
+  .ig-pr-plans, .ig-pr-hq-plans { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .ig-pr-plans { margin-top: 44px; }
+  .ig-pr-card { padding: 34px 24px 24px; }
+  .ig-pr-card-head p { min-height: 0; }
+  .ig-pr-per:empty { display: none; }
+  .ig-pr-card li, .ig-pr-hq-plans li { min-height: 40px; }
+}

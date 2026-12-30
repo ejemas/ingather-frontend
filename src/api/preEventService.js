@@ -137,6 +137,12 @@ export const saveCityPicker = async (preEventId, { enabled, routes }) => {
   return response.data;
 };
 
+// Personalized links (Jan 2027): ingather.app/<name> opens an RSVP page.
+export const openEventLink = async (name) => (await PublicAPI.get(`/pre-events/link/${encodeURIComponent(name)}`)).data;
+export const getEventLink = async (preEventId) => (await API.get(`/pre-events/${preEventId}/link`)).data;
+export const checkEventLink = async (preEventId, name) => (await API.get(`/pre-events/${preEventId}/link/check`, { params: { name } })).data;
+export const saveEventLink = async (preEventId, name) => (await API.put(`/pre-events/${preEventId}/link`, { name })).data;
+
 // "I'll be attending" flyer (Dec 2026, paid plans).
 export const getAttendingFlyer = async (preEventId) => (await API.get(`/pre-events/${preEventId}/flyer`)).data;
 export const saveAttendingFlyer = async (preEventId, data) => (

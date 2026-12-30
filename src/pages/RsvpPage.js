@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { countAttendingFlyer, getPublicPreEvent, submitPreEventRsvp } from '../api/preEventService';
+import { countAttendingFlyer, getPublicPreEvent, openEventLink, submitPreEventRsvp } from '../api/preEventService';
 import { createTicketOrder, getTicketOrder } from '../api/ticketService';
 import { FlyerInvite, FlyerMakerSheet } from '../components/IgFlyerMaker';
 import { TicketOrderDone, TicketOrderWaiting, TicketPicker, describeTickets, orderTotals } from '../components/IgTicketBuy';
@@ -9,6 +9,8 @@ import { naira } from '../utils/ticketFees';
 import { isConnectionProblem, isOffline, loadWithRetry, useBackOnline, useOnlineStatus } from '../utils/connection';
 import '../styles/IgWaitlist.css';
 import '../styles/IgRsvp.css';
+
+const NotFound = lazy(() => import('./NotFound'));
 
 
 const FIELD_LABELS = {
@@ -256,10 +258,13 @@ function RsvpShell({ children, preview = false, selling = false }) {
 
 // previewEvent: shows this event instead of loading one (used by the Create Pre-Event live preview).
 function RsvpPage({ previewEvent = null }) {
-  const { slug } = useParams();
+  // /rsvp/<slug>, or a personalized link: /<linkName> (Jan 2027). The slug is then known once the event loads.
+  const { slug: pageSlug, linkName } = useParams();
   const isPreview = Boolean(previewEvent);
   const [loadedEvent, setPreEvent] = useState(null);
   const preEvent = previewEvent || loadedEvent;
+  const slug = pageSlug || loadedEvent?.slug || '';
+  const [noSuchLink, setNoSuchLink] = useState(false);
   const [formData, setFormData] = useState({ emailAddress: '', attendanceMode: '' });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(!isPreview);
@@ -316,7 +321,8 @@ function RsvpPage({ previewEvent = null }) {
         setLoadProblem('');
         setSlowLoad(false);
         // On a slow connection the page tries again by itself before showing an error.
-        const response = await loadWithRetry(() => getPublicPreEvent(slug), {
+        const load = async () => getPublicPreEvent(linkName ? (await openEventLink(linkName)).slug : pageSlug);
+        const response = await loadWithRetry(load, {
           shouldStop: () => !active,
           onRetry: () => { if (active) setSlowLoad(true); }
         });
@@ -329,6 +335,8 @@ function RsvpPage({ previewEvent = null }) {
         setPreEvent(null);
         if (isConnectionProblem(error)) {
           setLoadProblem('connection');
+        } else if (linkName && error.response?.status === 404) {
+          setNoSuchLink(true);
         } else {
           setLoadError(error.response?.data?.error || error.message || 'This RSVP page could not be loaded.');
         }
@@ -344,7 +352,7 @@ function RsvpPage({ previewEvent = null }) {
     return () => {
       active = false;
     };
-  }, [slug, isPreview, reloadKey]);
+  }, [pageSlug, linkName, isPreview, reloadKey]);
 
   // Reload by itself as soon as the phone is back online.
   useBackOnline(loadProblem === 'connection', () => setReloadKey((key) => key + 1));
@@ -358,7 +366,7 @@ function RsvpPage({ previewEvent = null }) {
   // Nomba sends buyers back with ?order=... It is kept for this tab only and taken out of the address, so
   // sharing the page never shares someone's order.
   useEffect(() => {
-    if (isPreview) return;
+    if (isPreview || !slug) return;
     const params = new URLSearchParams(window.location.search);
     const fromLink = params.get('order');
     let saved = '';
@@ -372,7 +380,7 @@ function RsvpPage({ previewEvent = null }) {
       window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}`);
     }
     if (fromLink || saved) setOrderRef(fromLink || saved);
-  }, [isPreview, orderKey]);
+  }, [isPreview, slug, orderKey]);
 
   // Ask about the order until it is settled: every few seconds at first, then less often.
   useEffect(() => {
@@ -667,6 +675,8 @@ function RsvpPage({ previewEvent = null }) {
     }
     copyLink();
   };
+
+  if (noSuchLink) return <Suspense fallback={null}><NotFound /></Suspense>;
 
   if (loading) {
     return (

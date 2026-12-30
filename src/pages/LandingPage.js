@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import SignupIntentModal from '../components/SignupIntentModal';
 import { getDiscoverPreEvents } from '../api/preEventService';
 import { CountUp, GiftDraw, HeroLive, LiveBars, canAnimate, useCurrentSection, useReveal } from '../components/IgLandingMotion';
+import { PLAN_PRICES } from '../config/pricing';
+import { naira } from '../utils/ticketFees';
 import '../styles/IgLanding.css';
 
 const Check = ({ size = 14, width = 2.6, color = 'currentColor' }) => (
@@ -24,7 +26,7 @@ const faqs = [
   { q: 'Do guests need to download an app?', a: 'No. Guests scan the event QR code with their phone camera and check in on a web page.' },
   { q: 'Can I bring my existing guest list?', a: 'Yes. Import up to 5,000 guests from CSV or Excel and send each one a personal QR pass.' },
   { q: 'Does it work for hybrid events?', a: 'Yes. Your RSVP page can ask whether each guest is attending in person or online.' },
-  { q: 'How much does it cost?', a: 'Ingather is free for one upcoming event with up to 100 guests. For more, a single event is ₦5,000 for up to 1,000 guests or ₦9,999 for up to 5,000. If you host often, the monthly plan is ₦15,000.' }
+  { q: 'How much does it cost?', a: `Ingather is free for one upcoming event with up to 100 guests. For more, a single event is ${naira(PLAN_PRICES.single)} for up to 1,000 guests or ${naira(PLAN_PRICES.large)} for up to 5,000. If you host often, the monthly plan is ${naira(PLAN_PRICES.recurring)}.` }
 ];
 
 const menuLinks = [
@@ -558,6 +560,7 @@ function LandingPage() {
                 <span>Product</span>
                 <a href="#features" onClick={scrollTo('features')}>Features</a>
                 <a href="#how" onClick={scrollTo('how')}>How it Works</a>
+                <a href="/pricing" onClick={(e) => { e.preventDefault(); navigate('/pricing'); }}>Pricing</a>
                 <a href="#faq" onClick={scrollTo('faq')}>FAQs</a>
               </div>
               <div>

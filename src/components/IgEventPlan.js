@@ -3,13 +3,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getEventPlan, goToCheckout, naira } from '../api/billingService';
+import { PLAN_PRICES } from '../config/pricing';
 import { getCityMode } from '../utils/cityMode';
 import { DashIcon, DashDialog } from './IgDashShell';
 import '../styles/IgBilling.css';
 
 const OPTIONS = [
-  { plan: 'single', title: 'Single event', price: 5000, guests: 1000, note: 'Up to 1,000 guests for this event, for as long as it runs.' },
-  { plan: 'large', title: 'Large event', price: 9999, guests: 5000, note: '1,001 to 5,000 guests for this event, for as long as it runs.' }
+  { plan: 'single', title: 'Single event', price: PLAN_PRICES.single, guests: 1000, note: 'Up to 1,000 guests for this event, for as long as it runs.' },
+  { plan: 'large', title: 'Large event', price: PLAN_PRICES.large, guests: 5000, note: '1,001 to 5,000 guests for this event, for as long as it runs.' }
 ];
 
 const reasonText = (plan) => {

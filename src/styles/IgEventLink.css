@@ -1,0 +1,39 @@
+/* Personalized link window on the event page (Jan 2027). Uses the dashboard's Day and Night colours. */
+.ig-el-field { --ig-el-ok: #067647; }
+html[data-theme="dark"] .ig-el-field { --ig-el-ok: #6CE0A5; }
+.ig-el-field { display: flex; flex-direction: column; gap: 8px; }
+.ig-el-field > label { font-size: 13px; font-weight: 600; color: var(--db-text); }
+.ig-el-input {
+  display: flex; align-items: center;
+  min-height: 50px;
+  padding: 0 14px;
+  background: var(--db-card);
+  border: 1px solid var(--db-field);
+  border-radius: 12px;
+  font-size: 16px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.ig-el-input > span { flex: none; color: var(--db-muted); }
+.ig-el-input > input {
+  flex: 1; min-width: 0; width: 100%; min-height: 46px;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font: inherit; font-weight: 600; color: var(--db-ink);
+}
+.ig-el-input > input:focus { outline: none; box-shadow: none; }
+.ig-el-input:focus-within { border-color: var(--db-orange); box-shadow: 0 0 0 3px rgba(232, 89, 12, 0.12); }
+.ig-el-input.is-ok { border-color: var(--ig-el-ok); box-shadow: none; }
+.ig-el-input.is-bad { border-color: #D92D20; box-shadow: 0 0 0 3px rgba(217, 45, 32, 0.08); }
+.ig-el-note { min-height: 20px; font-size: 13px; line-height: 20px; font-weight: 500; color: var(--db-muted); overflow-wrap: anywhere; }
+.ig-el-note.is-ok { color: var(--ig-el-ok); }
+.ig-el-note.is-bad { color: var(--db-danger); }
+.ig-el-safe { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--db-peach-2, var(--db-soft)); font-size: 13px; line-height: 1.5; color: var(--db-text); }
+.ig-el-safe strong { font-weight: 600; color: var(--db-ink); }
+.ig-el-compare { margin: 0; padding: 4px 16px; border: 1px solid var(--db-line); border-radius: 14px; background: var(--db-soft); font-size: 14px; }
+.ig-el-compare > div { padding: 12px 0; }
+.ig-el-compare > div + div { border-top: 1px solid var(--db-line); }
+.ig-el-compare dt { font-size: 12px; font-weight: 400; color: var(--db-muted); }
+.ig-el-compare dd { margin: 0; color: var(--db-text); overflow-wrap: anywhere; }
+.ig-el-compare dd.is-new { font-weight: 600; color: var(--db-ink); }
+.ig-el-compare dd.is-new b { font-weight: 600; color: var(--db-orange-deep); }
+.ig-el-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--db-text-2); }
+.ig-el .ig-db-btn-primary:disabled { opacity: 0.5; cursor: default; }

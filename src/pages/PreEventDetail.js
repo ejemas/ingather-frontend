@@ -21,6 +21,7 @@ import IgCityPickerCard from '../components/IgCityPickerCard';
 import IgUnsavedNote from '../components/IgUnsavedNote';
 import IgExportModal from '../components/IgExportModal';
 import IgEventPlan from '../components/IgEventPlan';
+import IgEventLink from '../components/IgEventLink';
 import IgFlyerSetup from '../components/IgFlyerSetup';
 import IgTicketSetup from '../components/IgTicketSetup';
 import { getTicketSetup, saveTicketSettings } from '../api/ticketService';
@@ -1481,6 +1482,13 @@ function PreEventDetail() {
               <button type="button" onClick={copyLink}>{Icon.copy}{copied ? 'Copied' : selling ? 'Copy Event Link' : 'Copy RSVP Link'}</button>
             </div>
             <div className="ig-pd-hero-actions">
+              <IgEventLink
+                preEventId={id}
+                currentUrl={preEvent.publicUrl}
+                refreshKey={selling}
+                onSaved={({ name, publicUrl }) => setPreEvent((prev) => ({ ...prev, linkName: name, publicUrl }))}
+                onUpgrade={() => setUpgradeRequest((n) => n + 1)}
+              />
               <a href={`/rsvp/${preEvent.slug}`} target="_blank" rel="noreferrer" className="ig-st-pill ig-pd-pill">{Icon.external}Open Public Page</a>
               {!rsvpEnded && (
                 <button type="button" className="ig-st-pill ig-pd-pill" onClick={togglePause} disabled={pausing}>

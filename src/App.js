@@ -33,6 +33,7 @@ const VerifyEmail = lazy(() => import('./pages/VerifyEmail'));
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword'));
 const ResetPassword = lazy(() => import('./pages/ResetPassword'));
 const ConfirmDevice = lazy(() => import('./pages/ConfirmDevice'));
+const PricingPage = lazy(() => import('./pages/PricingPage'));
 const LegalPage = lazy(() => import('./pages/LegalPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const VerifyCertificate = lazy(() => import('./pages/VerifyCertificate'));
@@ -86,11 +87,14 @@ function App() {
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/confirm-device" element={<ConfirmDevice />} />
+                <Route path="/pricing" element={<PricingPage />} />
                 <Route path="/privacy" element={<LegalPage doc="privacy" />} />
                 <Route path="/terms" element={<LegalPage doc="terms" />} />
                 <Route path="/contact" element={<LegalPage doc="contact" />} />
                 <Route path="/verify" element={<VerifyCertificate />} />
                 <Route path="/verify/:code" element={<VerifyCertificate />} />
+                {/* Personalized event links. Fixed pages above always win; keep their names in backend/utils/eventLinks.js. */}
+                <Route path="/:linkName" element={<RsvpPage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </Suspense>

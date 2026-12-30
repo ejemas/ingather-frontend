@@ -2,7 +2,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getAttendingFlyer, saveAttendingFlyer } from '../api/preEventService';
+import { PLAN_PRICES } from '../config/pricing';
 import { getCityMode } from '../utils/cityMode';
+import { naira } from '../utils/ticketFees';
 import { DEFAULT_CONFIG, GUIDE_SIZE, boxSize, designerSizes, prepareDesign } from '../utils/attendingFlyer';
 import { FlyerCanvas, FlyerMakerSheet, useDesign } from './IgFlyerMaker';
 import { useToast } from './Toast';
@@ -247,7 +249,7 @@ function IgFlyerSetup({ preEventId, eventTitle, onUpgrade }) {
           {locked ? (
             data.canUpgrade && !managing ? (
               <div className="ig-fl-intro-actions">
-                <button type="button" className="ig-db-btn-primary" onClick={onUpgrade}>Upgrade this event · from ₦5,000</button>
+                <button type="button" className="ig-db-btn-primary" onClick={onUpgrade}>Upgrade this event · from {naira(PLAN_PRICES.single)}</button>
                 <Link to="/billing" className="ig-db-btn-ghost">See plans</Link>
               </div>
             ) : <p className="ig-fl-note">{managing ? "Plans for this city are bought from your HQ's Plans & billing page." : 'Your HQ activates plans for this city. Ask your HQ to cover this event.'}</p>
