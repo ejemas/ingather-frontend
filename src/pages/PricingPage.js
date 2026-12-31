@@ -298,7 +298,7 @@ function PricingPage() {
               </div>
             </div>
             <div className="ig-lp-foot-base">
-              <span>&copy; 2026 Ingather. All rights reserved.</span>
+              <span>&copy; {new Date().getFullYear()} Ingather. All rights reserved.</span>
               <span className="ig-lp-foot-legal">
                 <Link to="/privacy">Privacy</Link>
                 <Link to="/terms">Terms</Link>

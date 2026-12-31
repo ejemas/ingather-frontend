@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { adminData, adminErrorMessage } from '../../api/adminApi';
 import { useAdminSession } from './AdminSession';
 import { AdminIcon } from './AdminIcons';
+import { Rows } from './AdminShared';
 
 const TABS = [['live', 'Live now'], ['upcoming', 'Upcoming'], ['past', 'Past']];
 const STATE = { live: ['Live', 'is-live'], upcoming: ['Upcoming', 'is-blue'], past: ['Ended', 'is-grey'] };
@@ -97,6 +98,22 @@ function ShowedUp({ value }) {
   );
 }
 
+// Free guests against what the plan allows. Guests with a paid ticket are not counted: the ticket fee covers them.
+function GuestUse({ plan }) {
+  if (!plan) return <span className="is-faint">—</span>;
+  if (!plan.limit) return <span className="ig-ad-mo-use"><span>{fmt(plan.used)}, needs a plan</span></span>;
+  const part = Math.min(100, Math.round((plan.used / plan.limit) * 100));
+  return (
+    <span className="ig-ad-mo-use">
+      <span>{fmt(plan.used)} of {fmt(plan.limit)}</span>
+      <span className="ig-ad-track"><span style={{ width: `${part}%`, background: part >= 80 ? '#E8590C' : '#1F8A4C' }} /></span>
+      {part >= 80 ? <small>{part >= 100 ? 'Full' : 'Almost full'}</small> : null}
+    </span>
+  );
+}
+const planWords = (plan) => (plan ? `${plan.label}${plan.gift ? ', free from you' : ''}` : '—');
+const ticketWords = (tickets) => (tickets ? `${fmt(tickets.sold)} of ${fmt(tickets.total)}` : 'None');
+
 function EventPanel({ id, onClose }) {
   const [event, setEvent] = useState(null);
   const [error, setError] = useState('');
@@ -152,6 +169,15 @@ function EventPanel({ id, onClose }) {
                 <div><span>Showed up</span><strong>{event.showedUp == null || event.state === 'upcoming' ? '—' : `${event.showedUp}%`}</strong></div>
                 <div><span>Walk-ins</span><strong>{event.hasCheckIn && event.state !== 'upcoming' ? fmt(event.walkIns) : '—'}</strong></div>
               </div>
+
+              {event.plan ? (
+                <Rows title="Plan and tickets" rows={[
+                  ['Plan', planWords(event.plan)],
+                  ['Free guests used', event.plan.limit ? `${fmt(event.plan.used)} of ${fmt(event.plan.limit)}` : fmt(event.plan.used)],
+                  ['Tickets sold', event.tickets ? ticketWords(event.tickets) : 'Not selling tickets'],
+                  ['Personalized link', event.link ? `ingather.app/${event.link}` : 'None']
+                ]} />
+              ) : null}
 
               <section className="ig-ad-dl">
                 <h3>Details</h3>
@@ -332,7 +358,23 @@ export default function AdminEvents() {
           <div className="ig-ad-notice is-red" role="alert"><AdminIcon name="warn" size={16} /><span>{error} <button type="button" className="ig-ad-link ig-ad-link-orange" onClick={() => load(1)}>Try again</button></span></div>
         ) : null}
 
-        {!compact ? (
+        {!compact && shownTab === 'upcoming' ? (
+          <div className="ig-ad-table" aria-busy={loading}>
+            <div className="ig-ad-tr ig-ad-th ig-ad-ev-plan" aria-hidden="true">
+              <span>Event</span><span>Date</span><span>Plan</span><span>Free guests</span><span>Tickets sold</span><span>Personalized link</span>
+            </div>
+            {events.map((ev) => (
+              <button key={ev.id} type="button" className={`ig-ad-tr ig-ad-ev-plan ig-ad-row-btn${openId === ev.id ? ' is-open' : ''}`} onClick={(e) => open(ev.id, e)} aria-label={`Open ${ev.title}`}>
+                <span className="ig-ad-person"><strong>{ev.title}</strong><span>{ev.org}</span></span>
+                <span className="ig-ad-status-cell"><span>{whenWords(ev, true)}</span>{ev.rsvpOpen ? <span className="ig-ad-sub is-green-text">Taking RSVPs</span> : <span className="ig-ad-sub">{ev.hasRsvp ? 'RSVPs closed' : 'No RSVP page'}</span>}</span>
+                <span className="ig-ad-tb-two"><strong>{ev.plan ? ev.plan.label : '—'}</strong>{ev.plan?.gift ? <span>Free from you</span> : null}</span>
+                <GuestUse plan={ev.plan} />
+                <span className={ev.tickets ? 'ig-ad-strong' : 'is-faint'}>{ticketWords(ev.tickets)}</span>
+                <span className={ev.link ? 'ig-ad-mo-wrap' : 'is-faint'}>{ev.link ? `ingather.app/${ev.link}` : 'None'}</span>
+              </button>
+            ))}
+          </div>
+        ) : !compact ? (
           <div className="ig-ad-table" aria-busy={loading}>
             <div className="ig-ad-tr ig-ad-th ig-ad-ev-grid" aria-hidden="true">
               <span>Event</span><span>Organisation</span><span>Date</span><span>Registered</span><span>Checked in</span><span>Showed up</span><span>Status</span>
@@ -360,8 +402,11 @@ export default function AdminEvents() {
                 {!ev.hasCheckIn ? <span className="ig-ad-sub">RSVP page only so far</span> : null}
                 <span className="ig-ad-org-nums">
                   <span><strong>{ev.hasRsvp ? fmt(ev.registered) : '—'}</strong>Registered</span>
-                  <span><strong>{ev.state === 'upcoming' ? '—' : fmt(ev.checkedIn)}</strong>Checked in</span>
-                  <span><strong>{ev.showedUp == null || ev.state === 'upcoming' ? '—' : `${ev.showedUp}%`}</strong>Showed up</span>
+                  {ev.state === 'upcoming' ? (
+                    <><span><strong>{ev.plan ? ev.plan.label : '—'}</strong>Plan</span><span><strong>{ev.tickets ? fmt(ev.tickets.sold) : 'None'}</strong>Tickets sold</span></>
+                  ) : (
+                    <><span><strong>{fmt(ev.checkedIn)}</strong>Checked in</span><span><strong>{ev.showedUp == null ? '—' : `${ev.showedUp}%`}</strong>Showed up</span></>
+                  )}
                 </span>
               </button>
             ))}
@@ -377,7 +422,9 @@ export default function AdminEvents() {
           <div className="ig-ad-wl-foot">
             <span>
               {total > events.length ? `Showing ${events.length.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} ${TAB_WORDS[shownTab]} events. ` : ''}
-              Registered counts pre-registrations from the event's RSVP page. A dash means the event had no RSVP page. Events that only have an RSVP page so far are listed too.
+              {shownTab === 'upcoming'
+                ? "Guests with a paid ticket don't use up a plan's free guests, because our ticket fee covers them."
+                : "Registered counts pre-registrations from the event's RSVP page. A dash means the event had no RSVP page. Events that only have an RSVP page so far are listed too."}
               {shownTab === 'live' ? ' Live numbers refresh every minute.' : ''}
             </span>
             {events.length < total ? <button type="button" className="ig-ad-btn-2" disabled={loading} onClick={() => load(page + 1)}>{loading ? 'Loading…' : 'Show more'}</button> : null}

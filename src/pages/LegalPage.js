@@ -166,7 +166,7 @@ function LegalPage({ doc = 'privacy' }) {
           )}
 
           <footer className="ig-wl-foot">
-            <span>&copy; 2026 Ingather. All rights reserved.</span>
+            <span>&copy; {new Date().getFullYear()} Ingather. All rights reserved.</span>
             <span className="ig-lg-footlinks"><Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms of Use</Link><Link to="/contact">Contact</Link></span>
           </footer>
         </div>

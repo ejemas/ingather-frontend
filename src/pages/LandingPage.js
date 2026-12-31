@@ -577,7 +577,7 @@ function LandingPage() {
               </div>
             </div>
             <div className="ig-lp-foot-base">
-              <span>&copy; 2026 Ingather. All rights reserved.</span>
+              <span>&copy; {new Date().getFullYear()} Ingather. All rights reserved.</span>
               <span className="ig-lp-foot-legal">
                 <a href="/privacy" onClick={(e) => { e.preventDefault(); navigate('/privacy'); }}>Privacy</a>
                 <a href="/terms" onClick={(e) => { e.preventDefault(); navigate('/terms'); }}>Terms</a>

@@ -79,7 +79,7 @@ export function AccountLayout({
           </main>
 
           <footer className="ig-wl-foot">
-            <span>&copy; 2026 Ingather. All rights reserved.</span>
+            <span>&copy; {new Date().getFullYear()} Ingather. All rights reserved.</span>
             <span>Made in Nigeria</span>
           </footer>
         </div>

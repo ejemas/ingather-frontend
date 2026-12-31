@@ -43,7 +43,7 @@ function NotFound({ kind = 'page' }) {
           </main>
 
           <footer className="ig-wl-foot">
-            <span>&copy; 2026 Ingather. All rights reserved.</span>
+            <span>&copy; {new Date().getFullYear()} Ingather. All rights reserved.</span>
             <Link to="/contact">Report a broken link</Link>
           </footer>
         </div>

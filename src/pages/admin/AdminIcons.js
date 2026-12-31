@@ -34,6 +34,9 @@ export const ADMIN_ICONS = {
 };
 
 export const ADMIN_NAV_ICONS = {
+  "payments": [1.8, "<rect x=\"2.5\" y=\"5\" width=\"19\" height=\"14\" rx=\"2\"/><path d=\"M2.5 10h19M6 15h4\"/>"],
+  "orders": [1.8, "<path d=\"M3 8a2 2 0 002-2h14a2 2 0 002 2v2a2 2 0 000 4v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-2a2 2 0 000-4z\"/><path d=\"M14 6v12\"/>"],
+  "links": [1.8, "<path d=\"M10 14a4 4 0 005.7 0l3-3A4 4 0 0013 5.3l-1 1\"/><path d=\"M14 10a4 4 0 00-5.7 0l-3 3A4 4 0 0011 18.7l1-1\"/>"],
   "payouts": [1.8, "<rect x=\"2.5\" y=\"6\" width=\"19\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2.6\"/><path d=\"M6 9.5v.1M18 14.4v.1\"/>"],
   "overview": [1.8, "<rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1.5\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1.5\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1.5\"/>"],
   "waitlist": [1.8, "<path d=\"M8 6h13M8 12h13M8 18h13\"/><circle cx=\"3.5\" cy=\"6\" r=\"1\"/><circle cx=\"3.5\" cy=\"12\" r=\"1\"/><circle cx=\"3.5\" cy=\"18\" r=\"1\"/>"],

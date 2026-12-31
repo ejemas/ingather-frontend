@@ -17,6 +17,9 @@ import AdminLocked from './AdminLocked';
 import AdminActivity from './AdminActivity';
 import AdminInterns from './AdminInterns';
 import AdminPayouts from './AdminPayouts';
+import AdminPayments from './AdminPayments';
+import AdminOrders from './AdminOrders';
+import AdminLinks from './AdminLinks';
 import { AdminSessionContext, useAdminSession, canOpen } from './AdminSession';
 import '../../styles/IgAdmin.css';
 
@@ -145,6 +148,9 @@ export default function AdminApp() {
             <Route path="organisations" element={<Section name="orgs"><AdminOrgs /></Section>} />
             <Route path="events" element={<Section name="events"><AdminEvents /></Section>} />
             <Route path="payouts" element={<Section name="payouts"><AdminPayouts /></Section>} />
+            <Route path="payments" element={<Section name="payments"><AdminPayments /></Section>} />
+            <Route path="ticket-orders" element={<Section name="orders"><AdminOrders /></Section>} />
+            <Route path="links" element={<Section name="links"><AdminLinks /></Section>} />
             <Route path="help" element={<Section name="help"><AdminHelp /></Section>} />
             <Route path="broadcasts" element={<Section name="broadcasts"><AdminBroadcasts /></Section>} />
             <Route path="interns" element={<Section name="interns"><AdminInterns /></Section>} />

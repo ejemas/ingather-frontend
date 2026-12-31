@@ -3,6 +3,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useOutletContext } from 'react-router-dom';
 import { adminData, adminErrorMessage } from '../../api/adminApi';
 import { AdminIcon } from './AdminIcons';
+import { useAdminSession } from './AdminSession';
+import { Stat, shortDate } from './AdminShared';
+import { naira } from '../../utils/ticketFees';
 
 const RANGES = [['7d', '7 days'], ['30d', '30 days'], ['90d', '90 days'], ['all', 'All time']];
 const RANGE_WORDS = { '7d': 'last 7 days', '30d': 'last 30 days', '90d': 'last 90 days', all: 'all time' };
@@ -13,9 +16,7 @@ const KPI_DEFS = [
   { key: 'orgs', label: 'Organisations', short: 'Organisations', icon: 'orgs', bg: '#EAF2FF', fg: '#2563C9' },
   { key: 'events', label: 'Events run', short: 'Events run', icon: 'events', bg: '#E6F6F4', fg: '#1D8A7E' },
   { key: 'rsvps', label: 'Pre-registrations', short: 'RSVPs', icon: 'ticket', bg: '#FDECF1', fg: '#C2416B' },
-  { key: 'waitlist', label: 'Waitlist', short: 'Waitlist', icon: 'waitlist', bg: '#FFF6DB', fg: '#B7791F' },
   { key: 'qr', label: 'QR passes emailed', short: 'QR passes', icon: 'qr', bg: '#F0F0EE', fg: '#3F3F3F' },
-  { key: 'emails', label: 'Emails sent', short: 'Emails sent', icon: 'mail', bg: '#EAF2FF', fg: '#2563C9' },
   { key: 'flyers', label: 'Personal flyers made', short: 'Flyers made', icon: 'export', bg: '#FFF1E7', fg: '#C84B07' }
 ];
 
@@ -84,20 +85,17 @@ function Skeleton({ h = 16, w = '100%' }) {
 
 function Kpis({ data, range, compact }) {
   return (
-    <section aria-label="Key numbers" className="ig-ad-kpis">
+    <section aria-label="Key numbers" className="ig-ad-kpis is-three">
       {KPI_DEFS.map((def) => {
         const k = data?.kpis?.[def.key];
         const notTracked = data && !k;
         let delta = '';
         let tone = '';
         if (notTracked) {
-          delta = def.key === 'emails' ? 'Not counted yet' : 'No data yet';
+          delta = 'No data yet';
           tone = 'is-grey';
         } else if (k) {
-          if (def.key === 'waitlist') {
-            delta = range === 'all' || compact ? `${fmt(k.waiting)} waiting` : `+${fmt(k.inRange)} joined, ${fmt(k.waiting)} waiting`;
-            tone = range === 'all' ? 'is-grey' : 'is-amber';
-          } else if (range === 'all') {
+          if (range === 'all') {
             delta = k.since ? `${compact ? 'Since' : 'since'} ${monthYear(k.since)}` : '';
             tone = 'is-grey';
           } else {
@@ -161,15 +159,14 @@ function Growth({ growth, compact }) {
 
 function Funnel({ funnel }) {
   const rows = funnel ? [
-    ['Joined the waitlist', funnel.joined],
-    ['Invited', funnel.invited],
     ['Signed up', funnel.signedUp],
-    ['Ran at least one event', funnel.ranOne],
-    ['Ran an event in the last 30 days', funnel.ranRecent]
+    ['Created an event', funnel.madeEvent],
+    ['Got RSVPs', funnel.gotRsvps],
+    ['Paid, or sold tickets', funnel.paid]
   ] : [];
-  const base = funnel?.joined || 0;
+  const base = funnel?.signedUp || 0;
   return (
-    <Panel label="From waitlist to active" title="From waitlist to active" sub="How far people get, all time">
+    <Panel label="From sign-up to paying" title="From sign-up to paying" sub="How far organisers get, all time">
       {!funnel ? <><Skeleton h={28} /><Skeleton h={28} /><Skeleton h={28} /></> : (
         <>
           <div className="ig-ad-funnel">
@@ -181,17 +178,73 @@ function Funnel({ funnel }) {
                     <span>{label}</span>
                     <span><strong>{fmt(value)}</strong> {i ? `${pct}%` : ''}</span>
                   </span>
-                  <span className="ig-ad-track"><span style={{ width: `${base ? pct : 0}%`, background: FUNNEL_COLORS[i] }} /></span>
+                  <span className="ig-ad-track"><span style={{ width: `${pct}%`, background: FUNNEL_COLORS[i] }} /></span>
                 </div>
               );
             })}
           </div>
-          <span className="ig-ad-hint">
-            {fmt(Math.max(0, funnel.invited - funnel.signedUp))} people were invited but have not signed up yet. {fmt(Math.max(0, funnel.signedUp - funnel.ranOne))} signed up but never ran an event.
-          </span>
+          <span className="ig-ad-hint">{fmt(Math.max(0, funnel.signedUp - funnel.madeEvent))} signed up but have not created an event yet.</span>
         </>
       )}
     </Panel>
+  );
+}
+
+const agoDays = (iso) => {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
+  return days < 1 ? 'in the last day' : days === 1 ? 'since yesterday' : `for ${days} days`;
+};
+
+// Owners only: what needs doing today, and what Ingather earned.
+function ToDo({ todo }) {
+  const items = [
+    todo.payouts.count ? [`Pay ${todo.payouts.count} ${todo.payouts.count === 1 ? 'organiser' : 'organisers'}`, `${naira(todo.payouts.total)} in ticket money`, 'Open payouts', '/admin/payouts'] : null,
+    todo.refunds.count ? [`Send ${todo.refunds.count} ${todo.refunds.count === 1 ? 'refund' : 'refunds'}`, todo.refunds.count === 1 ? `${naira(todo.refunds.total)} to ${todo.refunds.buyer}, by ${shortDate(todo.refunds.dueBy)}` : `${naira(todo.refunds.total)} in all, the first by ${shortDate(todo.refunds.dueBy)}`, 'Open refunds', '/admin/payouts?tab=refunds'] : null,
+    todo.bankChanges ? [`Confirm ${todo.bankChanges} bank ${todo.bankChanges === 1 ? 'account change' : 'account changes'}`, 'Call them first', 'Open payouts', '/admin/payouts'] : null,
+    todo.payments.count ? [`Check ${todo.payments.count} plan ${todo.payments.count === 1 ? 'payment' : 'payments'}`, `${todo.payments.organiser}${todo.payments.count > 1 ? ' and others' : ''}, waiting ${agoDays(todo.payments.since)}`, 'Open payments', '/admin/payments'] : null
+  ].filter(Boolean);
+  return (
+    <section aria-label="To do today" className={`ig-ad-mo-todo${items.length ? '' : ' is-quiet'}`}>
+      <h2>{items.length ? 'To do today' : 'Nothing to do today'}</h2>
+      {items.length ? items.map(([what, detail, action, to]) => <div key={what}><strong>{what}</strong><span>{detail}</span><Link to={to}>{action}</Link></div>)
+        : <p>No payouts, refunds or payments are waiting for you.</p>}
+    </section>
+  );
+}
+
+function Money({ money, range, signups }) {
+  const top = Math.max(1, ...money.sources.map((row) => row.total));
+  return (
+    <>
+      <ToDo todo={money.todo} />
+      <div className="ig-ad-po-stats">
+        <Stat label="Ingather earned" value={naira(money.earned)} sub="Before Nomba's charges" tone="is-green" />
+        <Stat label="Guests paid for tickets" value={naira(money.tickets.guestsPaid)} sub={`${fmt(money.tickets.count)} tickets, ${fmt(money.tickets.events)} ${money.tickets.events === 1 ? 'event' : 'events'}`} />
+        <Stat label="Organisers on a paid plan" value={fmt(money.onPlan.monthly + money.onPlan.perEvent)} sub={`${money.onPlan.monthly} monthly, ${money.onPlan.perEvent} for one event`} />
+        <Stat label="New sign-ups" value={signups ? fmt(range === 'all' ? signups.total : signups.inRange) : '–'} sub={range === 'all' ? 'All time' : `In the ${RANGE_WORDS[range]}`} />
+      </div>
+      <div className="ig-ad-row">
+        <Panel title="Where the money came from" sub={RANGE_WORDS[range].replace(/^./, (c) => c.toUpperCase())} action={<Link to="/admin/payments">See payments</Link>}>
+          {money.sources.length ? (
+            <div className="ig-ad-mo-bars">
+              {money.sources.map((row) => (
+                <span key={row.key}><span>{row.label}</span><span className="ig-ad-track"><span style={{ width: `${Math.max(2, Math.round((row.total / top) * 100))}%`, background: row.key === 'tickets' ? '#E8590C' : '#F6C7A6' }} /></span><strong>{naira(row.total)}</strong></span>
+              ))}
+            </div>
+          ) : <p className="ig-ad-empty">Nothing earned in this time yet.</p>}
+        </Panel>
+        <Panel title="Monthly plans ending next" gap={10}>
+          {money.ending.length ? (
+            <div className="ig-ad-list">
+              {money.ending.map((row) => {
+                const days = Math.max(0, Math.ceil((new Date(row.endsAt).getTime() - Date.now()) / 86400000));
+                return <div key={`${row.organiser}-${row.endsAt}`} className="ig-ad-org"><span className="ig-ad-org-name"><strong>{row.organiser}</strong><span>{row.planLabel}</span></span><span className={`ig-ad-org-num${days <= 7 ? ' is-warn' : ''}`}><strong>{shortDate(row.endsAt)}</strong><span>{days === 1 ? '1 day' : `${days} days`}</span></span></div>;
+              })}
+            </div>
+          ) : <p className="ig-ad-empty">No monthly plans yet.</p>}
+        </Panel>
+      </div>
+    </>
   );
 }
 
@@ -330,6 +383,10 @@ export default function AdminOverview() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [rsvpAlerts, setRsvpAlerts] = useState([]);
+  const { session } = useAdminSession();
+  const owner = session.admin?.role === 'owner';
+  const [money, setMoney] = useState(null);
+  const [moneyError, setMoneyError] = useState('');
   const backupLeft = location.state?.backupCodesLeft;
 
   useEffect(() => {
@@ -351,7 +408,17 @@ export default function AdminOverview() {
 
   useEffect(() => { load(range); }, [load, range]);
 
+  const loadMoney = useCallback(async (key) => {
+    if (!owner) return;
+    setMoneyError('');
+    try { setMoney((await adminData.money(key)).data); } catch (err) {
+      if (err?.response?.status !== 401) setMoneyError(adminErrorMessage(err, 'Could not load the money numbers. Please try again.'));
+    }
+  }, [owner]);
+  useEffect(() => { loadMoney(range); }, [loadMoney, range]);
+
   const shown = data && data.range === range ? data : null;
+  const shownMoney = money && money.range === range ? money : null;
 
   return (
     <>
@@ -383,10 +450,13 @@ export default function AdminOverview() {
 
       <RsvpAlerts alerts={rsvpAlerts} />
       <LiveStrip live={shown?.live} compact={compact} />
+      {owner ? (moneyError
+        ? <div className="ig-ad-notice is-red" role="alert"><AdminIcon name="warn" size={16} /><span>{moneyError} <button type="button" className="ig-ad-link ig-ad-link-orange" onClick={() => loadMoney(range)}>Try again</button></span></div>
+        : shownMoney ? <Money money={shownMoney} range={range} signups={shown?.kpis?.orgs} /> : <Skeleton h={320} />) : null}
       <Kpis data={shown} range={range} compact={compact} />
       <div className="ig-ad-row">
         <Growth growth={shown?.growth} compact={compact} />
-        <Funnel funnel={shown?.funnel} />
+        <Funnel funnel={shown?.signupFunnel} />
       </div>
       <div className="ig-ad-row">
         <TopOrgs orgs={shown?.topOrgs} range={range} />

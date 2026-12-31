@@ -8,6 +8,9 @@ import { CodeBoxes } from './AdminAuthPages';
 
 const TITLE_MAX = 120;
 const MESSAGE_MAX = 1000;
+const GROUPS = [['all', 'Everyone'], ['free', 'On the Free plan'], ['paid', 'On a paid plan'], ['selling', 'Selling tickets'], ['ending', 'Monthly plan ends in 7 days'], ['none', 'No event yet']];
+const groupName = (key) => GROUPS.find(([name]) => name === key)?.[1] || 'Everyone';
+const orgWords = (count) => `${count.toLocaleString('en-US')} ${count === 1 ? 'organisation' : 'organisations'}`;
 
 const dayWords = (iso) => {
   const d = new Date(iso);
@@ -18,7 +21,7 @@ const dayWords = (iso) => {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) });
 };
 
-function ConfirmSend({ title, audience, onCancel, onSent }) {
+function ConfirmSend({ title, audience, group, onCancel, onSent }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -48,8 +51,8 @@ function ConfirmSend({ title, audience, onCancel, onSent }) {
   return (
     <div className="ig-ad-modal-wrap" role="presentation" onClick={() => !busy && onCancel()}>
       <div className="ig-ad-modal" role="dialog" aria-modal="true" aria-labelledby="ig-ad-bc-title" ref={ref} onClick={(e) => e.stopPropagation()}>
-        <h2 id="ig-ad-bc-title">Send to all {audience.toLocaleString('en-US')} organisations?</h2>
-        <p ref={message}>“{title}” shows in every organiser's notifications straight away. You cannot edit or unsend it.</p>
+        <h2 id="ig-ad-bc-title">{group === 'all' ? `Send to all ${orgWords(audience)}?` : `Send to ${orgWords(audience)}?`}</h2>
+        <p ref={message}>{group === 'all' ? `“${title}” shows in every organiser's notifications straight away.` : `“${title}” shows straight away in the notifications of organisers in this group: ${groupName(group)}.`} You cannot edit or unsend it.</p>
         <span className="ig-ad-field" style={{ gap: 8 }}>
           Code from your authenticator app
           <CodeBoxes value={code} onChange={(v) => { setCode(v); setError(''); }} onComplete={(v) => send(v)} label="Code from your authenticator app" invalid={Boolean(error)} />
@@ -117,6 +120,7 @@ export default function AdminBroadcasts() {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [formError, setFormError] = useState('');
+  const [group, setGroup] = useState('all');
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(null);
   const [testing, setTesting] = useState(false);
@@ -164,16 +168,18 @@ export default function AdminBroadcasts() {
   const openConfirm = () => {
     const problem = check();
     if (problem) { setFormError(problem); return; }
+    if (!audience) { setFormError('Nobody is in this group right now.'); return; }
     setConfirming(true);
   };
 
   const sendForReal = async (code) => {
-    const { data: res } = await adminData.broadcastSend(title.trim(), message.trim(), code);
+    const { data: res } = await adminData.broadcastSend(title.trim(), message.trim(), code, group);
     setConfirming(false);
     setTitle('');
     setMessage('');
     setData((d) => (d ? { ...d, sent: [res.broadcast, ...d.sent] } : d));
-    toast(`Broadcast sent to ${res.broadcast.reach.toLocaleString('en-US')} organisations`);
+    setGroup('all');
+    toast(`Broadcast sent to ${orgWords(res.broadcast.reach)}`);
   };
 
   const deleteForReal = async (code) => {
@@ -184,14 +190,14 @@ export default function AdminBroadcasts() {
     toast(`“${gone.title}” was deleted from every organiser's notifications`);
   };
 
-  const audience = data?.audience ?? 0;
+  const audience = (group === 'all' ? data?.audience : data?.groups?.[group]) ?? 0;
 
   return (
     <>
       <div className="ig-ad-pagehead">
         <div className="ig-ad-pagehead-text">
           <h1>Broadcasts</h1>
-          <p>Send a message to every organiser.</p>
+          <p>Send a message to organisers. It shows in their notifications.</p>
         </div>
       </div>
 
@@ -199,9 +205,14 @@ export default function AdminBroadcasts() {
 
       <div className="ig-ad-row ig-ad-bc-row">
         <section className="ig-ad-panel gap-14" aria-label="New broadcast">
-          <div className="ig-ad-panel-head"><span><h2>New broadcast</h2><small>Shows in every organiser's notifications, in their dashboard</small></span></div>
+          <div className="ig-ad-panel-head"><span><h2>New broadcast</h2><small>Shows in organisers' notifications, in their dashboard</small></span></div>
           {canSend ? (
             <>
+              {data?.groups ? (
+                <fieldset className="ig-ad-mo-groups"><legend>Who gets it</legend>
+                  <div>{GROUPS.map(([key, text]) => <button key={key} type="button" aria-pressed={group === key} onClick={() => { setGroup(key); setFormError(''); }}>{text}<span>{(data.groups[key] || 0).toLocaleString('en-US')}</span></button>)}</div>
+                </fieldset>
+              ) : null}
               <label className="ig-ad-field">
                 <span className="ig-ad-label-row">Title<small>{title.length}/{TITLE_MAX}</small></span>
                 <input className="ig-ad-input" value={title} maxLength={TITLE_MAX} onChange={(e) => { setTitle(e.target.value); setFormError(''); }} placeholder="Night mode is here" />
@@ -212,7 +223,7 @@ export default function AdminBroadcasts() {
               </label>
               {formError ? <p className="ig-ad-error" role="alert" style={{ margin: '-6px 0 0' }}>{formError}</p> : null}
               <div className="ig-ad-bc-foot">
-                <span className="ig-ad-muted ig-ad-small">{data ? `Goes to all ${audience.toLocaleString('en-US')} organisations` : ''}</span>
+                <span className="ig-ad-muted ig-ad-small">{data ? `Goes to ${group === 'all' ? 'all ' : ''}${orgWords(audience)}` : ''}</span>
                 <span className="ig-ad-bc-actions">
                   <button type="button" className="ig-ad-btn-2" onClick={sendTest} disabled={testing}>{testing ? 'Sending…' : 'Send me a test'}</button>
                   <button type="button" className="ig-ad-btn" onClick={openConfirm} disabled={!data}>Send broadcast</button>
@@ -236,7 +247,7 @@ export default function AdminBroadcasts() {
                 <p>{b.message}</p>
                 <span className="ig-ad-bc-read">
                   <span className="ig-ad-track"><span style={{ width: `${b.readPct}%` }} /></span>
-                  <span>Read by {b.readPct}%</span>
+                  <span>{b.audience && b.audience !== 'all' ? `${groupName(b.audience)}, ${orgWords(b.reach)}. ` : ''}Read by {b.readPct}%</span>
                   {canSend ? <button type="button" className="ig-ad-link ig-ad-link-red ig-ad-bc-del" onClick={() => setDeleting(b)} aria-label={`Delete ${b.title}`}>Delete</button> : null}
                 </span>
               </article>
@@ -246,7 +257,7 @@ export default function AdminBroadcasts() {
       </div>
 
       {deleting ? <ConfirmDelete broadcast={deleting} onCancel={() => setDeleting(null)} onDeleted={deleteForReal} /> : null}
-      {confirming ? <ConfirmSend title={title.trim()} audience={audience} onCancel={() => setConfirming(false)} onSent={sendForReal} /> : null}
+      {confirming ? <ConfirmSend title={title.trim()} audience={audience} group={group} onCancel={() => setConfirming(false)} onSent={sendForReal} /> : null}
       {toastMsg ? (
         <div className={`ig-ad-toast${toastMsg.tone === 'warn' ? ' is-warn' : ''}`} role="status">
           <span className="ig-ad-toast-ic"><AdminIcon name={toastMsg.tone === 'warn' ? 'warn' : 'check'} size={14} strokeWidth={2.4} /></span>

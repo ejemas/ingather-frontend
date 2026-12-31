@@ -7,15 +7,18 @@ import { AdminIcon } from './AdminIcons';
 
 export const ADMIN_SECTIONS = [
   { key: 'overview', label: 'Overview', to: '/admin', end: true },
-  { key: 'waitlist', label: 'Waitlist', to: '/admin/leads', badge: 'waitlistPending' },
   { key: 'orgs', label: 'Organisations', to: '/admin/organisations' },
   { key: 'events', label: 'Events', to: '/admin/events' },
+  { key: 'payments', label: 'Payments', to: '/admin/payments', badge: 'paymentsWaiting', ownerOnly: true },
   { key: 'payouts', label: 'Payouts', to: '/admin/payouts', badge: 'payoutsWaiting', ownerOnly: true },
+  { key: 'orders', label: 'Ticket orders', to: '/admin/ticket-orders', ownerOnly: true },
+  { key: 'links', label: 'Links', to: '/admin/links' },
   { key: 'help', label: 'Help', to: '/admin/help', badge: 'helpWaiting' },
   { key: 'broadcasts', label: 'Broadcasts', to: '/admin/broadcasts' },
   { key: 'interns', label: 'Interns', to: '/admin/interns' },
   { key: 'team', label: 'Team', to: '/admin/team' },
-  { key: 'activity', label: 'Activity log', to: '/admin/activity', ownerOnly: true }
+  { key: 'activity', label: 'Activity log', to: '/admin/activity', ownerOnly: true },
+  { key: 'waitlist', label: 'Old waitlist', to: '/admin/leads', badge: 'waitlistPending' }
 ];
 
 const ROLE_WORDS = { owner: 'Owner', admin: 'Admin', viewer: 'Viewer' };

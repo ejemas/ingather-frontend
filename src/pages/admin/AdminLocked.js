@@ -11,7 +11,11 @@ const TITLES = {
   events: 'Events',
   interns: 'Interns',
   team: 'Team',
-  activity: 'Activity log'
+  activity: 'Activity log',
+  payments: 'Payments',
+  payouts: 'Payouts',
+  orders: 'Ticket orders',
+  links: 'Links'
 };
 
 const OPEN_LINKS = {
